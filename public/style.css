@@ -211,7 +211,7 @@ input::placeholder {
   color: var(--text);
 }
 
-.who {
+.who-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -225,7 +225,7 @@ input::placeholder {
   color: var(--muted);
 }
 
-.who b {
+.who-box b {
   color: var(--text);
   font-weight: 600;
 }
@@ -596,11 +596,41 @@ input::placeholder {
   line-height: 1.5;
 }
 
+.overlay-inner {
+  max-width: 94%;
+}
+
 .board-overlay .big {
   font-size: 20px;
   font-weight: 650;
   margin-bottom: 4px;
   color: var(--accent);
+  text-transform: none;
+}
+
+.board-overlay .verdict {
+  font-size: 14px;
+  color: #c9cfdd;
+}
+
+.board-overlay .cheer {
+  margin: 14px auto 16px;
+  max-width: 34ch;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #f6ecd2;
+  font-family: "Noto Sans Arabic", "Segoe UI", "Geeza Pro", "Tahoma", ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.overlay-actions .btn {
+  min-width: 150px;
 }
 
 .coach-tip {

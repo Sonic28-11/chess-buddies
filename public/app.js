@@ -1,4 +1,5 @@
 import { Chess } from '/vendor/chess.js';
+import { LINES, pickLine } from '/lines.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -23,6 +24,8 @@ const S = {
   resignArmed: 0,
   toastTimer: null,
   keepAlive: null,
+  cheerKey: null,
+  cheer: null,
 };
 
 /* -------------------------------------------------------------------- api */
@@ -632,6 +635,35 @@ function renderButtons(r) {
   rematch.textContent = r.rematch && r.rematch[r.you.color] ? 'waiting for them…' : 'rematch';
 }
 
+function cheerKind(r) {
+  const res = r.result || {};
+  const mine = r.you.color;
+  if (mine !== 'w' && mine !== 'b') return 'spectator';
+  const iWon = res.winner && res.winner === mine;
+  const iLost = res.winner && res.winner !== mine;
+  const owner = !!r.you.coach;
+  if (!res.winner) return owner ? 'ownerDraw' : 'friendDraw';
+  if (iWon) {
+    if (!owner) return 'friendWin';
+    const plies = r.moves.length;
+    if (plies <= 16) return 'ownerWinFast';
+    if (plies >= 70) return 'ownerWinLong';
+    return 'ownerWin';
+  }
+  void iLost;
+  return owner ? 'ownerLoss' : 'friendLoss';
+}
+
+function cheerFor(r) {
+  const kind = cheerKind(r);
+  const key = `${r.code}:${r.moves.length}:${r.status}:${kind}`;
+  if (S.cheerKey !== key) {
+    S.cheerKey = key;
+    S.cheer = pickLine(kind);
+  }
+  return S.cheer;
+}
+
 function renderOverlay(r) {
   const el = $('#boardOverlay');
   if (r.status === 'waiting') {
@@ -659,8 +691,26 @@ function renderOverlay(r) {
     title = 'draw';
     sub = res.reason || '';
   }
-  el.innerHTML = `<div><div class="big">${title}</div>${sub}<br><span style="color:#8b93a7;font-size:13px">hit rematch for another game</span></div>`;
+  const cheer = cheerFor(r);
+  const seated = r.you.color === 'w' || r.you.color === 'b';
+  const asked = !!(r.rematch && r.rematch[r.you.color]);
+  el.innerHTML = `<div class="overlay-inner">
+    <div class="big">${title}</div>
+    <div class="verdict">${sub}</div>
+    <p class="cheer" dir="rtl">${cheer}</p>
+    <div class="overlay-actions">
+      ${
+        seated
+          ? `<button class="btn primary" id="overlayRematch" type="button"${asked ? ' disabled' : ''}>${
+              asked ? 'waiting for them…' : 'rematch'
+            }</button>`
+          : ''
+      }
+    </div>
+  </div>`;
   el.hidden = false;
+  const again = $('#overlayRematch');
+  if (again) again.addEventListener('click', () => rematch());
 }
 
 /* --------------------------------------------------------------- playing */

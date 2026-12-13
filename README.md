@@ -34,26 +34,34 @@ the box that appears. See **Accounts** below.
 Friends on mobile data need a public address. Two options, both free, neither
 needs a card.
 
-### A. Render's free web service (always reachable)
+### A. Render's free web service (always reachable, no card, no GitHub needed)
 
-Free, 512 MB, sign up with GitHub, no payment details. Free services accept
-WebSockets, and a service spins down only after 15 minutes with no incoming HTTP
-request or WebSocket message, so an open board keeps it awake (the browser sends
-a heartbeat every 25 seconds). A cold start takes about a minute.
+Free, 512 MB, sign up with an email address or Google. No payment details, and no
+GitHub account: Render deploys from a linked repo, a **public Git repository URL**,
+or a prebuilt Docker image.
 
-1. Put this folder in a GitHub repo (public is fine).
-2. render.com -> sign up with GitHub -> **New +** -> **Web Service** -> pick the repo.
+Free services accept WebSockets, and a service spins down only after 15 minutes
+with no incoming HTTP request or WebSocket message, so an open board keeps it awake
+(the browser sends a heartbeat every 25 seconds). A cold start takes about a minute.
+
+1. Put this folder in a public repo. Without GitHub, use GitLab: gitlab.com ->
+   Register with an email -> New project -> Create blank project -> Public ->
+   "+" -> Upload file -> drag this folder in -> Commit. Copy the project URL.
+2. render.com -> sign up with Email or Google -> **New +** -> **Web Service** ->
+   **Public Git Repository** -> paste the repo URL -> Connect.
 3. Language **Node**. Build command: leave it empty (there are no dependencies).
    Start command: `node server.js`. Instance type: **Free**.
-4. Environment -> add `OWNER_KEY` with a phrase you choose. This matters: a free
-   service has no persistent disk, so `data/` is wiped whenever it redeploys,
+4. Environment -> add `OWNER_KEY` with a phrase you choose. This matters here: a
+   free service has no persistent disk, so `data/` is wiped whenever it redeploys,
    restarts or spins down, and a generated key would change with it. With your own
    `OWNER_KEY`, re-opening `/?key=YOUR-PHRASE` on your phone puts the coach back.
 5. Create it, wait for `https://something.onrender.com`, open it, and send friends
    `https://something.onrender.com/#CODE`.
 
-The catch: rooms do not survive a restart or a long idle period. If everyone
-closes the page for 15+ minutes, the room is gone and you make a new one.
+The catch: rooms and accounts do not survive a restart or a long idle period.
+Everyone signs in again with the same name and password (accounts are re-created on
+first sign-in), and you re-open the `/?key=` link once. If you keep a tab open the
+heartbeat holds the service awake for the whole session.
 
 ### B. Railway's free plan (rooms survive restarts)
 
@@ -63,6 +71,10 @@ coach flag all survive restarts and redeploys. Apps sleep when idle and wake on
 request.
 
 ### C. A tunnel from your own laptop (no account at all)
+
+Hugging Face Spaces used to be the easy no-account option for this, but Docker and
+Gradio Spaces now require a paid plan, so it is out. Northflank wants a card,
+Railway wants GitHub, Replit has no free always-on server.
 
 ```bash
 cloudflared tunnel --url http://localhost:8080
@@ -136,6 +148,12 @@ in again with the key.
   when both do the colours swap.
 - A third person who opens the code watches as a spectator and cannot move.
 - "Table talk" is a plain chat for the room.
+- When a game ends the board overlay says what happened in English, then drops an
+  Egyptian Arabic line under it: praise when the owner account wins (a cheekier
+  pool for a mate inside 16 moves, a patient one past 70), self-deprecating lines
+  when the owner loses or draws, and friendly ones for everyone else. The rematch
+  button sits right under the line. The lines live in `public/lines.js`; edit that
+  file to change them, nothing else needs to know.
 
 ## Configuration
 
@@ -156,10 +174,12 @@ lib/engine.js          alpha-beta search with piece-square tables
 lib/hint-worker.js     runs the engine off the main thread
 public/index.html      the two screens
 public/app.js          board rendering, moves, sockets, the coach UI
+public/lines.js        the end-of-game lines (edit these freely)
 public/style.css       everything visual
 test/api-test.mjs      server tests: accounts, the coach gate, rules, restart (no deps)
 test/ui-test.mjs       two-browser test, needs puppeteer-core installed separately
 test/black-test.mjs    owner plays black: the coach follows his colour, not white
+test/lines-test.mjs    the celebration lines: pools, no repeats, no mention of help
 ```
 
 `npm test` runs the server tests (no dependencies). The two browser tests need

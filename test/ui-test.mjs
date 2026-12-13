@@ -9,6 +9,7 @@ import puppeteer from 'puppeteer-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.join(here, '..', 'server.js');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+import { LINES } from '../public/lines.js';
 
 const PORT = 8098;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -192,6 +193,30 @@ try {
   const movesB = await B.$$eval('#moveList .san', (els) => els.map((e) => e.textContent).filter(Boolean));
   ok(movesB.length === 7 && movesB.at(-1).includes('#'), 'move list ends with the mating move', movesB);
   ok((await count(A, '.sq.coach-from')) === 0, 'no suggestion offered once the game is over');
+
+  // the end-of-game celebration
+  const cheerA = await A.$eval('#boardOverlay .cheer', (el) => ({ text: el.textContent.trim(), dir: el.getAttribute('dir') }));
+  const ownerWins = [...LINES.ownerWin, ...LINES.ownerWinFast, ...LINES.ownerWinLong];
+  ok(cheerA.dir === 'rtl' && /[\u0600-\u06FF]/.test(cheerA.text), 'the owner gets an Arabic celebration on the board', cheerA);
+  ok(ownerWins.includes(cheerA.text), 'it comes from the owner-wins pool (this was a quick mate)', cheerA.text);
+  const cheerB = await B.$eval('#boardOverlay .cheer', (el) => el.textContent.trim());
+  ok([...LINES.friendLoss, ...LINES.friendDraw].includes(cheerB), 'the friend gets their own line instead', cheerB);
+  ok(cheerB !== cheerA.text, 'the two screens do not show the same line');
+  const noHelp = ['مساعد', 'ساعد', 'يساعد', 'مساعدة', 'assist', 'helper', 'hint', 'coach', 'cheat', 'غش', 'ذكاء', 'bot'];
+  ok(!noHelp.some((w) => (cheerA.text + cheerB).toLowerCase().includes(w.toLowerCase())), 'neither line mentions help');
+
+  // a chat message must not reroll the line
+  await B.type('#chatInput', 'gg');
+  await B.click('#chatForm button');
+  await sleep(700);
+  const cheerAgain = await A.$eval('#boardOverlay .cheer', (el) => el.textContent.trim());
+  ok(cheerAgain === cheerA.text, 'the line stays put while the table talks', cheerAgain);
+
+  // and the rematch button on the overlay works
+  ok((await A.$('#overlayRematch')) !== null, 'the overlay offers its own rematch button');
+  await A.click('#overlayRematch');
+  await sleep(500);
+  ok((await A.$eval('#overlayRematch', (el) => el.disabled)) === true, 'it says waiting once one side has asked');
   await A.screenshot({ path: `${SHOTS}/06-owner-checkmate.png` });
   await B.screenshot({ path: `${SHOTS}/07-friend-checkmate.png` });
 
@@ -211,17 +236,15 @@ try {
   const ownerLateHint = await callHint(A);
   ok(ownerLateHint.status === 409, 'no hints after the game ends', ownerLateHint);
 
-  // ---- chat, rematch, mobile
-  await A.type('#chatInput', 'gg');
-  await A.click('#chatForm button');
-  await B.waitForFunction(() => document.querySelector('#chatLog').textContent.includes('gg'), { timeout: 6000 });
-  const chatB = await B.$eval('#chatLog', (el) => el.textContent);
-  ok(chatB.includes('gg') && chatB.includes('Sonic28_11'), 'chat lands on the other screen', chatB);
+  // ---- chat landed already; the friend's message must be visible to the owner
+  await A.waitForFunction(() => document.querySelector('#chatLog').textContent.includes('gg'), { timeout: 6000 });
+  const chatA = await A.$eval('#chatLog', (el) => el.textContent);
+  ok(chatA.includes('gg') && chatA.includes('Omar'), 'chat lands on the other screen', chatA);
 
-  await A.click('#rematchBtn');
   await B.click('#rematchBtn');
   await B.waitForFunction(() => window.__cb.room.status === 'playing' && window.__cb.room.moves.length === 0, { timeout: 8000 });
   ok((await A.$eval('#bottomPlayer .ptag', (el) => el.textContent)).includes('black'), 'colours swap after a rematch');
+  ok((await A.$eval('#boardOverlay', (el) => el.hidden)) === true, 'the celebration clears when the new game starts');
 
   const M = await newPage({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await M.goto(`${BASE}/#${code}`, { waitUntil: 'domcontentloaded' });
