@@ -107,15 +107,6 @@
           </div>
         </div>
 
-        <div class="theme-row">
-          <span class="theme-label">Pieces</span>
-          <div class="seg theme-seg" id="setSeg" role="group" aria-label="Piece set">
-            <button type="button" class="seg-btn theme-btn" data-set="cburnett"><img class="set-sw" src="/pieces/cburnett/wN.svg" alt="" />cburnett</button>
-            <button type="button" class="seg-btn theme-btn" data-set="merida"><img class="set-sw" src="/pieces/merida/wN.svg" alt="" />merida</button>
-            <button type="button" class="seg-btn theme-btn" data-set="maestro"><img class="set-sw" src="/pieces/maestro/wN.svg" alt="" />maestro</button>
-          </div>
-        </div>
-
         <p class="foot">no ads. your name and password are all it takes.</p>
       </section>
 
@@ -135,22 +126,6 @@
               <button type="button" class="theme-dot" data-theme="club" title="gentlemen's club" aria-label="gentlemen's club"><i class="sw sw-club"></i></button>
               <button type="button" class="theme-dot" data-theme="marble" title="marble and gold" aria-label="marble and gold"><i class="sw sw-marble"></i></button>
             </div>
-            <div class="theme-dots" id="setDots" role="group" aria-label="Piece set">
-              <button type="button" class="theme-dot" data-set="cburnett" title="cburnett pieces" aria-label="cburnett pieces"><img class="set-sw" src="/pieces/cburnett/wN.svg" alt="" /></button>
-              <button type="button" class="theme-dot" data-set="merida" title="merida pieces" aria-label="merida pieces"><img class="set-sw" src="/pieces/merida/wN.svg" alt="" /></button>
-              <button type="button" class="theme-dot" data-set="maestro" title="maestro pieces" aria-label="maestro pieces"><img class="set-sw" src="/pieces/maestro/wN.svg" alt="" /></button>
-            </div>
-            <button id="muteBtn" class="ghost icon-btn" type="button" aria-pressed="false" title="sound">
-              <svg class="spk on" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
-                <path class="wave" d="M15.6 8.8a4.6 4.6 0 0 1 0 6.4M18.2 6.4a8 8 0 0 1 0 11.2" />
-              </svg>
-              <svg class="spk off" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
-                <path class="wave" d="M16 9.5l5 5M21 9.5l-5 5" />
-              </svg>
-              <span class="mute-text">sound on</span>
-            </button>
             <div id="statusLabel" class="status">connecting…</div>
           </div>
         </header>
@@ -163,11 +138,13 @@
               <span class="padv" hidden></span>
               <span class="ptag"></span>
               <span class="pclock" hidden>—</span>
+              <span class="ptaken" hidden></span>
             </div>
 
             <div class="board-holder" id="boardHolder">
               <div id="board" class="board"></div>
               <div id="pieces" class="pieces" aria-hidden="true"></div>
+              <div id="coords" class="coords" aria-hidden="true"></div>
               <svg id="arrows" class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg>
               <div id="boardOverlay" class="board-overlay" hidden></div>
             </div>
@@ -178,14 +155,15 @@
               <span class="padv" hidden></span>
               <span class="ptag"></span>
               <span class="pclock" hidden>—</span>
+              <span class="ptaken" hidden></span>
             </div>
 
             <div id="coachTip" class="coach-tip" hidden></div>
           </div>
 
           <aside class="side">
-            <div class="panel moves-panel">
-              <div class="panel-head">moves</div>
+            <div class="moves-panel">
+              <div class="moves-head">moves</div>
               <div id="moveList" class="move-list"></div>
             </div>
 

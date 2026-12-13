@@ -147,7 +147,10 @@ try {
 
   // ---- real time play, illegal clicks
   await move(A, B, 'e2', 'e4', 1, 'e4');
-  ok((await B.$$eval('#moveList .san', (els) => els.map((e) => e.textContent).filter(Boolean)))[0] === 'e4', "friend's board shows the owner's move in real time");
+  ok(
+    (await B.$$eval('#moveList .mv', (els) => els.map((e) => e.textContent.replace(/^\d+\./, '').trim())))[0] === 'e4',
+    "friend's board shows the owner's move in real time"
+  );
   await B.click('[data-sq="d2"]');
   ok((await count(B, '.sq.target')) === 0, 'friend cannot pick up the opponent pieces');
   ok((await count(B, '.sq.sel')) === 0, 'no selection appears on the opponent pieces');
@@ -201,8 +204,9 @@ try {
   ok(overlayA.hidden === false && /checkmate/i.test(overlayA.text), 'checkmate announced on the owner screen', overlayA);
   const overlayB = await B.$eval('#boardOverlay', (el) => el.textContent.replace(/\s+/g, ' ').trim());
   ok(/checkmate/i.test(overlayB), 'checkmate announced on the friend screen', overlayB);
-  const movesB = await B.$$eval('#moveList .san', (els) => els.map((e) => e.textContent).filter(Boolean));
-  ok(movesB.length === 7 && movesB.at(-1).includes('#'), 'move list ends with the mating move', movesB);
+  const movesB = await B.$$eval('#moveList .mv', (els) => els.map((e) => e.textContent.replace(/^\d+\./, ' ').trim()));
+  const pliesB = movesB.join(' ').split(/\s+/).filter(Boolean);
+  ok(pliesB.length === 7 && pliesB.at(-1).includes('#'), 'move list ends with the mating move', pliesB);
   ok((await count(A, '.sq.coach-from')) === 0, 'no suggestion offered once the game is over');
 
   // the end-of-game celebration

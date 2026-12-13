@@ -538,34 +538,54 @@ const sockets = new Set();
 
 /* ------------------------------------------------------------------- engine */
 
-const hintWorker = new Worker(new URL('./lib/hint-worker.js', import.meta.url));
+// Stockfish, in a worker thread of its own. The engine files stay on this
+// server, so a browser never sees them and no friend can call the coach.
+const COACH_MS = Number(process.env.COACH_MS || 1400);
+let hintWorker = null;
 let hintSeq = 0;
 const hintPending = new Map();
 
-hintWorker.on('message', (msg) => {
-  const pending = hintPending.get(msg.id);
-  if (pending) {
-    hintPending.delete(msg.id);
-    pending.resolve(msg);
-  }
-});
-hintWorker.on('error', (err) => {
-  console.error('hint worker error', err.message);
-  for (const pending of hintPending.values()) pending.resolve({ result: null, error: 'engine error' });
-  hintPending.clear();
-});
+function startHintWorker() {
+  hintWorker = new Worker(new URL('./lib/hint-worker.js', import.meta.url));
+  hintWorker.on('message', (msg) => {
+    if (msg.ready !== undefined) {
+      console.log(msg.ready ? 'coach engine ready' : `coach engine failed: ${msg.error}`);
+      return;
+    }
+    const pending = hintPending.get(msg.id);
+    if (pending) {
+      hintPending.delete(msg.id);
+      pending.resolve(msg);
+    }
+  });
+  hintWorker.on('error', (err) => {
+    console.error('hint worker error', err.message);
+    for (const pending of hintPending.values()) pending.resolve({ result: null, error: 'engine error' });
+    hintPending.clear();
+  });
+  hintWorker.on('exit', (code) => {
+    for (const pending of hintPending.values()) pending.resolve({ result: null, error: 'engine error' });
+    hintPending.clear();
+    if (code !== 0) {
+      console.error(`hint worker exited (${code}), restarting`);
+      setTimeout(startHintWorker, 1000).unref();
+    }
+  });
+}
 
-function askEngine(fen, timeMs, maxDepth) {
+startHintWorker();
+
+function askEngine(fen, timeMs = COACH_MS) {
   return new Promise((resolve) => {
     const id = ++hintSeq;
     hintPending.set(id, { resolve });
-    hintWorker.postMessage({ id, fen, timeMs, maxDepth });
+    hintWorker.postMessage({ id, fen, timeMs });
     setTimeout(() => {
       if (hintPending.has(id)) {
         hintPending.delete(id);
         resolve({ result: null, error: 'engine timeout' });
       }
-    }, timeMs + 5000).unref();
+    }, timeMs + 9000).unref();
   });
 }
 
@@ -1141,7 +1161,7 @@ async function handleApi(req, res, url) {
     const now = Date.now();
     if (room.hintLockUntil && now < room.hintLockUntil) return json(res, 429, { error: 'slow down' });
     room.hintLockUntil = now + 400;
-    const engineOut = await askEngine(room.chess.fen(), 900, 4);
+    const engineOut = await askEngine(room.chess.fen(), COACH_MS);
     if (!engineOut.result) return json(res, 503, { error: engineOut.error || 'engine busy' });
     return json(res, 200, { move: engineOut.result, rev: room.rev });
   }

@@ -1,7 +1,6 @@
 import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine } from '/lines.js';
-import { pieceImg, pieceSrc, pieceElement, PIECE_SET_IDS, DEFAULT_SET } from '/pieces.js';
-import * as Sound from '/sound.js';
+import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -23,10 +22,6 @@ const S = {
   coach: localStorage.getItem('cb.coach') === '1',
   color: localStorage.getItem('cb.color') || 'w',
   theme: document.documentElement.dataset.theme || 'marble',
-  set: (() => {
-    const stored = localStorage.getItem('cb.pieces');
-    return PIECE_SET_IDS.includes(stored) ? stored : DEFAULT_SET;
-  })(),
   time: (() => {
     const raw = localStorage.getItem('cb.time');
     const stored = raw === null || raw === '' ? NaN : Number(raw);
@@ -45,13 +40,9 @@ const S = {
   // clocks
   skew: 0,
   clockTimer: null,
-  lowTurn: null,
-  lowWarned: false,
-  lowSec: null,
   // board
   gridFlip: null,
-  moveCount: null,
-  sound: { stats: () => Sound.stats(), play: (kind) => Sound.play(kind), muted: () => Sound.isMuted() },
+  coordsFlip: null,
   // friends and challenges
   social: null,
   socialTimer: null,
@@ -151,18 +142,7 @@ async function boot() {
     paintTime();
   });
   paintTime();
-  paintMute();
   paintTheme();
-  paintSet();
-  for (const box of ['#setSeg', '#setDots']) {
-    const el = $(box);
-    if (!el) continue;
-    el.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-set]');
-      if (!btn) return;
-      applySet(btn.dataset.set, true);
-    });
-  }
   for (const box of ['#themeSeg', '#themeDots']) {
     const el = $(box);
     if (!el) continue;
@@ -219,15 +199,6 @@ async function boot() {
     const sq = e.target.closest('[data-sq]');
     if (sq) onSquareClick(sq.dataset.sq);
   });
-
-  $('#muteBtn').addEventListener('click', () => {
-    const muted = Sound.toggleMuted();
-    paintMute();
-    if (!muted) Sound.unlock();
-    toast(muted ? 'sound off' : 'sound on');
-  });
-  document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
-  document.addEventListener('keydown', () => Sound.unlock(), { once: true });
 
   $('#copyBtn').addEventListener('click', copyLink);
   $('#chatForm').addEventListener('submit', (e) => {
@@ -326,47 +297,11 @@ function paintTheme() {
   }
 }
 
-function applySet(next, announce) {
-  const set = PIECE_SET_IDS.includes(next) ? next : DEFAULT_SET;
-  S.set = set;
-  try {
-    localStorage.setItem('cb.pieces', set);
-  } catch {
-    /* private mode: the choice just does not survive a reload */
-  }
-  paintSet();
-  paintBrand();
-  renderBoard();
-  if (announce) toast(`${set} pieces`);
-}
-
-function paintSet() {
-  for (const btn of document.querySelectorAll('#setSeg .theme-btn')) {
-    btn.classList.toggle('active', btn.dataset.set === S.set);
-    btn.setAttribute('aria-pressed', String(btn.dataset.set === S.set));
-  }
-  for (const dot of document.querySelectorAll('#setDots .theme-dot')) {
-    dot.classList.toggle('active', dot.dataset.set === S.set);
-    dot.setAttribute('aria-pressed', String(dot.dataset.set === S.set));
-  }
-}
-
 // The mark on the home screen is a knight from the same set, so the set is
 // visible before a game starts.
 function paintBrand() {
   const mark = $('#brandMark');
-  if (mark) mark.innerHTML = pieceImg(S.set, 'n', 'w');
-}
-
-function paintMute() {
-  const btn = $('#muteBtn');
-  if (!btn) return;
-  const muted = Sound.isMuted();
-  btn.classList.toggle('muted', muted);
-  btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-  btn.title = muted ? 'sound off, tap to turn it on' : 'sound on, tap to mute';
-  const label = btn.querySelector('.mute-text');
-  if (label) label.textContent = muted ? 'sound off' : 'sound on';
+  if (mark) mark.innerHTML = pieceImg('n', 'w');
 }
 
 async function guard(fn) {
@@ -803,18 +738,10 @@ function applyState(st) {
   if (!st || !st.you) return;
   if (S.room && st.rev < S.rev) return;
   const prev = S.room;
-  const prevStatus = prev ? prev.status : null;
-  const sameRoom = !!(prev && prev.code === st.code);
   const fenChanged = !prev || prev.fen !== st.fen;
   S.room = st;
   S.rev = st.rev;
   if (typeof st.serverNow === 'number') S.skew = Date.now() - st.serverNow;
-  if (!sameRoom) {
-    S.moveCount = null;
-    S.lowTurn = null;
-    S.lowWarned = false;
-    S.lowSec = null;
-  }
   if (fenChanged) {
     S.selected = null;
     S.targets = [];
@@ -823,10 +750,6 @@ function applyState(st) {
     S.resignArmed = 0;
   }
   render();
-  noteMove(st);
-  if (st.status === 'timeout' && prevStatus === 'playing') {
-    setTimeout(() => Sound.play('checkmate'), 160);
-  }
   tickClocks();
   // Not only when the position changes: the opponent joining flips waiting ->
   // playing with the same fen, and that is the owner's very first turn.
@@ -835,11 +758,13 @@ function applyState(st) {
 
 /* --------------------------------------------------------------- material */
 
-// One number, and only for the player who is ahead: the net worth of what they
-// have taken minus what the other side has taken. It comes straight from the
-// move list, so it lands on the capture, reads the same for spectators, and
-// clears with the board on a rematch. Level material shows nothing at all.
+// Points, and the pieces behind them. Every capture in the move list is worth
+// the usual amount, so the number on a card and the little pieces under it are
+// one fact: what that player has taken from the other side. The leader's number
+// is the gold one. It comes straight from the move list, so it lands on the
+// capture, reads the same for spectators, and clears on a rematch.
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+const CAPTURE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
 // Which card a colour sits in. Spectators keep white at the bottom.
 function cardForColor(color) {
@@ -848,40 +773,54 @@ function cardForColor(color) {
   return color === bottomColor ? $('#bottomPlayer') : $('#topPlayer');
 }
 
-function materialPoints(r) {
-  const points = { w: 0, b: 0 };
+function capturesFor(r, color) {
+  const taken = [];
   for (const m of r.moves) {
-    if (m.capture) points[m.color] += VALUE[m.capture] || 0;
+    if (m.capture && m.color === color) taken.push(m.capture);
   }
-  return points;
+  return taken.sort((a, b) => (CAPTURE_ORDER[a] ?? 9) - (CAPTURE_ORDER[b] ?? 9));
+}
+
+function pointsFor(taken) {
+  return taken.reduce((sum, type) => sum + (VALUE[type] || 0), 0);
 }
 
 function renderMaterial(r) {
-  const points = materialPoints(r);
-  const diff = points.w - points.b;
+  const taken = { w: capturesFor(r, 'w'), b: capturesFor(r, 'b') };
+  const points = { w: pointsFor(taken.w), b: pointsFor(taken.b) };
   for (const color of ['w', 'b']) {
+    const other = color === 'w' ? 'b' : 'w';
     const card = cardForColor(color);
-    const badge = card && card.querySelector('.padv');
-    if (!badge) continue;
-    const lead = color === 'w' ? diff : -diff;
-    badge.hidden = lead <= 0;
-    badge.textContent = lead > 0 ? `+${lead}` : '';
-    if (lead > 0) badge.setAttribute('aria-label', `${lead} points up on material`);
-    else badge.removeAttribute('aria-label');
+    if (!card) continue;
+    const badge = card.querySelector('.padv');
+    if (badge) {
+      const own = points[color];
+      badge.hidden = own <= 0;
+      badge.textContent = own > 0 ? String(own) : '';
+      badge.classList.toggle('ahead', own > points[other]);
+      if (own > 0) badge.setAttribute('aria-label', `${own} points of material taken`);
+      else badge.removeAttribute('aria-label');
+    }
+    const box = card.querySelector('.ptaken');
+    if (!box) continue;
+    if (!taken[color].length) {
+      box.replaceChildren();
+      box.hidden = true;
+      continue;
+    }
+    box.replaceChildren(
+      ...taken[color].map((type) => {
+        const img = document.createElement('img');
+        img.className = 'tk';
+        img.src = pieceSrc(type, other);
+        img.alt = '';
+        img.draggable = false;
+        return img;
+      })
+    );
+    box.hidden = false;
+    box.title = `taken from ${colorName(other)}`;
   }
-}
-
-// Sound follows the move list too, once per new move, never on a reload.
-function noteMove(st) {
-  const n = st.moves.length;
-  const prev = S.moveCount;
-  S.moveCount = n;
-  if (prev === null || prev === undefined) return;
-  if (n !== prev + 1) return;
-  const m = st.moves[n - 1];
-  Sound.play(m.capture ? 'capture' : 'move');
-  if (m.mate) setTimeout(() => Sound.play('checkmate'), 180);
-  else if (m.check) setTimeout(() => Sound.play('check'), 140);
 }
 
 /* ----------------------------------------------------------------- clock */
@@ -929,30 +868,6 @@ function tickClocks() {
     el.classList.toggle('low', left > 0 && left <= 20000);
     el.classList.toggle('zero', left <= 0);
     el.classList.toggle('active', r.status === 'playing' && r.turn === color);
-  }
-  if (!on || r.status !== 'playing') return;
-  const mine = r.you.color;
-  if (mine !== 'w' && mine !== 'b') return;
-  const turnKey = `${r.moves.length}:${r.turn}`;
-  if (S.lowTurn !== turnKey) {
-    S.lowTurn = turnKey;
-    S.lowWarned = false;
-    S.lowSec = null;
-  }
-  if (r.turn !== mine) return;
-  const left = remaining(mine);
-  if (left > 20000 || left <= 0) return;
-  if (!S.lowWarned) {
-    S.lowWarned = true;
-    Sound.play('lowtime');
-    return;
-  }
-  if (left <= 10000) {
-    const sec = Math.ceil(left / 1000);
-    if (sec !== S.lowSec) {
-      S.lowSec = sec;
-      Sound.play('lowtime');
-    }
   }
 }
 
@@ -1134,9 +1049,8 @@ function squareXY(name, flip) {
 }
 
 function placePiece(el, name, flip, animate) {
-  // A piece that stays put still has to change when the set does.
   const img = el.firstElementChild;
-  const want = pieceSrc(S.set, el.dataset.type, el.dataset.color);
+  const want = pieceSrc(el.dataset.type, el.dataset.color);
   if (img && img.getAttribute('src') !== want) img.setAttribute('src', want);
   const { col, row } = squareXY(name, flip);
   if (!animate) el.classList.add('no-anim');
@@ -1205,7 +1119,7 @@ function syncPieces(grid, flip, lastMove) {
 
   for (const [w, el] of plan) {
     if (!el) {
-      const fresh = pieceElement(S.set, w.type, w.color);
+      const fresh = pieceElement(w.type, w.color);
       placePiece(fresh, w.name, flip, false);
       fresh.classList.add('appear');
       layer.appendChild(fresh);
@@ -1251,6 +1165,8 @@ function renderBoard() {
     S.gridFlip = flip;
   }
 
+  renderCoords(flip);
+
   for (const cell of boardEl.children) {
     const name = cell.dataset.sq;
     const file = FILES.indexOf(name[0]);
@@ -1295,6 +1211,34 @@ function renderBoard() {
   }
 }
 
+// The board names its squares: files along the bottom edge, ranks up the left
+// one. The labels ride above the pieces so they stay readable, and they turn
+// with the board when it is flipped.
+function renderCoords(flip) {
+  const box = $('#coords');
+  if (!box) return;
+  if (S.coordsFlip === flip && box.children.length === 16) return;
+  const files = flip ? [...FILES].reverse() : [...FILES];
+  const ranks = flip ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['8', '7', '6', '5', '4', '3', '2', '1'];
+  const frag = document.createDocumentFragment();
+  files.forEach((name, i) => {
+    const el = document.createElement('span');
+    el.className = 'cf';
+    el.textContent = name;
+    el.style.left = `${(i + 0.97) * 12.5}%`;
+    frag.appendChild(el);
+  });
+  ranks.forEach((name, i) => {
+    const el = document.createElement('span');
+    el.className = 'cr';
+    el.textContent = name;
+    el.style.top = `${i * 12.5 + 1.4}%`;
+    frag.appendChild(el);
+  });
+  box.replaceChildren(frag);
+  S.coordsFlip = flip;
+}
+
 function center(square, flip) {
   const { col, row } = squareXY(square, flip);
   return { x: col + 0.5, y: row + 0.5 };
@@ -1303,21 +1247,18 @@ function center(square, flip) {
 function renderMoves(r) {
   const el = $('#moveList');
   if (!r.moves.length) {
-    el.innerHTML = '<div class="empty">no moves yet</div>';
+    el.innerHTML = '<span class="empty">no moves yet</span>';
     return;
   }
-  const rows = [];
+  const parts = [];
   for (let i = 0; i < r.moves.length; i += 2) {
     const n = i / 2 + 1;
     const w = r.moves[i];
     const b = r.moves[i + 1];
-    rows.push(
-      `<div class="num">${n}</div><div class="san${i === r.moves.length - 1 ? ' latest' : ''}">${w.san}</div><div class="san${
-        i + 1 === r.moves.length - 1 ? ' latest' : ''
-      }">${b ? b.san : ''}</div>`
-    );
+    const last = i + 2 >= r.moves.length;
+    parts.push(`<span class="mv${last ? ' latest' : ''}"><i>${n}.</i> ${w.san}${b ? ` ${b.san}` : ''}</span>`);
   }
-  el.innerHTML = rows.join('');
+  el.innerHTML = parts.join('');
   el.scrollTop = el.scrollHeight;
 }
 
@@ -1510,7 +1451,7 @@ function pickPromotion(color) {
     for (const p of ['q', 'r', 'b', 'n']) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.innerHTML = pieceImg(S.set, p, color);
+      btn.innerHTML = pieceImg(p, color);
       btn.setAttribute('aria-label', { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[p]);
       btn.addEventListener('click', () => {
         box.hidden = true;

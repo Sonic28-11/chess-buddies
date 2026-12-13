@@ -154,6 +154,12 @@ The server decides who gets a suggestion, from its own records:
 Nothing on the client can change that. The hint endpoint answers `403` for everyone
 else, and the room state they receive has no hint field at all.
 
+The moves come from Stockfish, the same engine the serious chess sites use,
+compiled to WebAssembly and vendored under `lib/stockfish/` so the app still
+installs nothing and builds nothing. It runs in a worker thread on the server,
+never in a browser, and it thinks for about 1.4 seconds per suggestion, which is
+depth 13-18 on the free host and far past any club player.
+
 How it feels on your device:
 
 - Press **H** (or press and hold your own name card on a phone) to turn the coach on
@@ -194,22 +200,24 @@ in again with the key.
   and nobody is handed free time. Only the side to move is charged; a move stops
   the clock and hands it over. Below 20 seconds the clock turns amber and ticks,
   and the game ends with `black ran out of time - white wins` in the overlay.
-- **The material difference.** One number: what you have taken minus what your
-  opponent has taken (pawn 1, knight and bishop 3, rook 5, queen 9). A gold
-  `+N` sits beside the name of the player who is ahead. Nothing is drawn on the
-  other card, no minus signs, no icons and no totals, and level material shows
-  nothing at all. It is computed from the move list, so it lands on the capture,
-  reads the same for spectators, and clears with the board on a rematch.
-- **Sound.** Move, capture, check, checkmate and a quiet low-time tick, all built
-  from oscillators in `public/sound.js`, so there are no audio files and no CDN.
-  The speaker button in the top bar mutes everything and the choice is kept in
-  `localStorage`.
+- **Points and captures.** Every capture is worth the usual amount (pawn 1,
+  knight and bishop 3, rook 5, queen 9). Each player's card carries the points
+  they have taken, and under that number sit the pieces themselves, in the
+  colour of the side they came from. The leader's number is the gold one, the
+  other side's is quiet. Both come straight from the move list, so they land on
+  the capture, read the same for spectators, and clear on a rematch.
+- **No sound.** The site is silent: there are no audio files, no WebAudio and no
+  mute switch to look after.
 - **The board** draws its pieces in their own layer and moves them by transform,
   so a move glides, a captured piece fades out where it stood, and a phone
   composites the animation instead of re-laying-out sixty-four squares. The
-  pieces are real SVG files vendored in `public/pieces/`, crisp at any size and
-  served from the same host. There are three classic sets: see **Three piece
-  sets**.
+  pieces are real SVG files vendored in `public/pieces/merida`, crisp at any size
+  and served from the same host. There is one set and no picker: see **One piece
+  set**. Files run along the bottom edge and ranks up the left one, and both
+  follow the board when it is flipped for black.
+- **The move list** is a plain strip of text under the table-talk panel: `1. e4
+  e5  2. Nf3`, wrapping and scrolling on its own. No card, no rows, no header bar.
+
 - "Table talk" is a plain chat for the room.
 - When a game ends the board overlay says what happened in English, then drops an
   Egyptian Arabic line under it: praise when the owner account wins (a cheekier
@@ -239,31 +247,22 @@ image files, no CDN.
 To add a fourth look, copy one `[data-theme="..."]` block and change its values;
 no rule below those blocks needs to know about it.
 
-## Three piece sets
+## One piece set
 
-The pieces come in three classic sets, each vendored as twelve SVG files in
-`public/pieces/<set>/`. Nothing is fetched from a CDN and the site works with no
-network at all:
+The pieces are the Merida set, vendored as twelve SVG files in
+`public/pieces/merida/`. Nothing is fetched from a CDN and the site works with no
+network at all. Merida is Armando Hernandez Marroquin's set, GPLv2+, the same
+files Lichess ships.
 
-| Set | Who made it | Licence |
-| --- | ----------- | ------- |
-| `merida` (default) | Armando Hernandez Marroquin, the Merida set | GPLv2+ |
-| `cburnett` | Colin M.L. Burnett, the set Wikipedia and Lichess started with | GPLv2+ |
-| `maestro` | sadsnake1 | CC BY-NC-SA 4.0 (non-commercial) |
+There is no picker: one set everywhere, on every device, in every room, so a
+board always looks the same and nobody has to choose. `public/pieces.js` is the
+only file that knows the folder name, and it applies to the board, the promotion
+picker and the knight in the header mark. The **Look** switcher (three themes)
+is untouched.
 
-Pick one under **Pieces** on the home card, or from the three small knight
-thumbnails in the room's top bar beside the theme swatches; it can be changed
-mid-game. The choice is kept in `localStorage` (`cb.pieces`) and applies
-everywhere the app draws a piece: the board, the promotion picker and the knight
-in the header mark.
-
-`public/pieces.js` is the only file that knows the folder names. To add a fourth
-set, drop twelve `<w|b><KQRBNP>.svg` files into `public/pieces/<name>/`, add the
-name to `PIECE_SETS` there, and add a row to the licence table in
+To change the art, drop twelve `<w|b><KQRBNP>.svg` files into
+`public/pieces/merida/` and update the licence note in
 `public/pieces/README.md`.
-
-`maestro` is non-commercial: fine for a private club, but if this ever carries
-ads or a price, use `merida` or `cburnett`.
 
 ## Keeping accounts on a free host
 
@@ -308,23 +307,23 @@ running on the local files, so the site is never down over it.
 ```
 server.js              HTTP + WebSocket server, rooms, rules, clocks, the coach gate
 lib/chess.js           chess.js 1.4.0 (BSD-2-Clause), vendored so nothing to install
-lib/engine.js          alpha-beta search with piece-square tables
-lib/hint-worker.js     runs the engine off the main thread
+lib/engine.js          the coach: a small client for the Stockfish build
+lib/hint-worker.js     runs that engine off the main thread
+lib/stockfish/         Stockfish 19 Lite (single-threaded WASM), GPL-3.0, with its licence
 lib/store.js           where accounts, sessions, friends and challenges live: Postgres or local files
 lib/pg-http.js         a small Postgres client over the database's HTTPS endpoint, no package needed
 public/index.html      the two screens
-public/app.js          board rendering, moves, clocks, the captured-pieces score, sockets
-public/pieces.js       the three piece sets: file names, the switch, and the default
-public/pieces/<set>/   twelve SVGs per set: cburnett, merida, maestro
-public/pieces/README.md  where the piece art comes from and its licences
-public/sound.js        the sounds, generated with WebAudio, and the mute switch
+public/app.js          board rendering, moves, clocks, points and captures, sockets
+public/pieces.js       the one piece set: file names
+public/pieces/merida/  twelve SVGs
+public/pieces/README.md  where the piece art comes from and its licence
 public/lines.js        the end-of-game lines (edit these freely)
 public/style.css       everything visual
 test/api-test.mjs      server tests: accounts, the coach gate, rules, restart (no deps)
 test/clock-test.mjs    the clock: flag falls on the server, no free time, no-clock games
 test/lines-test.mjs    the celebration lines: pools, no repeats, no mention of help
 test/ui-test.mjs       two-browser test: playing, the coach, the overlay, a phone
-test/features-test.mjs the picker, running clocks, the score, sounds and mute, the pieces
+test/features-test.mjs clocks, points and captured pieces, the fixed piece set, the board names
 test/black-test.mjs    owner plays black: the coach follows his colour, not white
 test/social-test.mjs   accounts, friends, challenges, and all of it across a restart
 test/db-test.mjs       the database path: accounts come back with the local files deleted
@@ -351,5 +350,8 @@ Set `SHOTS=/some/dir` to keep the screenshots the browser tests take.
   game by itself.
 - Rooms live in one process. Two instances behind a load balancer would not see
   each other's rooms.
-- The engine searches about a second per suggestion, so it plays like a decent
-  club player, not a grandmaster.
+- The coach is Stockfish 19 Lite on about 1.4 seconds of a free shared CPU,
+  roughly depth 13-18. Strong enough to beat any club player, not a grandmaster
+  with a long think. `COACH_MS` in the environment raises or lowers the time.
+- The Stockfish build is GPL-3.0, so a build that includes it is covered by that
+  licence: the source is here and `lib/stockfish/Copying.txt` carries the text.
