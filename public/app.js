@@ -1,9 +1,14 @@
 import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine } from '/lines.js';
+import { pieceImg, pieceSrc, pieceElement, PIECE_SET_IDS, DEFAULT_SET } from '/pieces.js';
+import * as Sound from '/sound.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
-const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const TIMES = [1, 3, 5, 10, 15, 30, 0];
+const THEMES = ['walnut', 'club', 'marble'];
+const THEME_LABEL = { walnut: 'walnut and ivory', club: "gentlemen's club", marble: 'marble and gold' };
+const THEME_CHROME = { walnut: '#241a12', club: '#0a1712', marble: '#f6f3ec' };
 
 const S = {
   me: null,
@@ -17,6 +22,16 @@ const S = {
   hintFor: null,
   coach: localStorage.getItem('cb.coach') === '1',
   color: localStorage.getItem('cb.color') || 'w',
+  theme: document.documentElement.dataset.theme || 'marble',
+  set: (() => {
+    const stored = localStorage.getItem('cb.pieces');
+    return PIECE_SET_IDS.includes(stored) ? stored : DEFAULT_SET;
+  })(),
+  time: (() => {
+    const raw = localStorage.getItem('cb.time');
+    const stored = raw === null || raw === '' ? NaN : Number(raw);
+    return TIMES.includes(stored) ? stored : 10;
+  })(),
   ws: null,
   wsOk: false,
   polling: false,
@@ -27,6 +42,21 @@ const S = {
   cheerKey: null,
   cheer: null,
   hintCooldownUntil: 0,
+  // clocks
+  skew: 0,
+  clockTimer: null,
+  lowTurn: null,
+  lowWarned: false,
+  lowSec: null,
+  // board
+  gridFlip: null,
+  moveCount: null,
+  sound: { stats: () => Sound.stats(), play: (kind) => Sound.play(kind), muted: () => Sound.isMuted() },
+  // friends and challenges
+  social: null,
+  socialTimer: null,
+  people: [],
+  enteredFrom: null,
 };
 
 /* -------------------------------------------------------------------- api */
@@ -61,6 +91,7 @@ function toast(text, ms = 2200) {
 function showScreen(which) {
   $('#home').classList.toggle('active', which === 'home');
   $('#room').classList.toggle('active', which === 'room');
+  if (typeof renderChallengeBar === 'function') renderChallengeBar();
 }
 
 function sleep(ms) {
@@ -77,6 +108,7 @@ async function boot() {
     clean.searchParams.delete('key');
     history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
   }
+  paintBrand();
   $('#nameInput').value = S.name;
   $('#nameInput').addEventListener('input', () => {
     S.name = $('#nameInput').value;
@@ -107,6 +139,74 @@ async function boot() {
     });
     paint();
   }
+
+  const timeSeg = $('#timeSeg');
+  timeSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    const next = Number(btn.dataset.time);
+    if (!TIMES.includes(next)) return;
+    S.time = next;
+    localStorage.setItem('cb.time', String(S.time));
+    paintTime();
+  });
+  paintTime();
+  paintMute();
+  paintTheme();
+  paintSet();
+  for (const box of ['#setSeg', '#setDots']) {
+    const el = $(box);
+    if (!el) continue;
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-set]');
+      if (!btn) return;
+      applySet(btn.dataset.set, true);
+    });
+  }
+  for (const box of ['#themeSeg', '#themeDots']) {
+    const el = $(box);
+    if (!el) continue;
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-theme]');
+      if (!btn) return;
+      applyTheme(btn.dataset.theme, true);
+    });
+  }
+
+  $('#addFriendBtn').addEventListener('click', () => {
+    const row = $('#addFriendRow');
+    row.hidden = !row.hidden;
+    if (!row.hidden) $('#friendInput').focus();
+  });
+  $('#findBtn').addEventListener('click', () => guard(() => findPeople()));
+  $('#friendInput').addEventListener('input', () => {
+    clearTimeout(S.findTimer);
+    S.findTimer = setTimeout(() => findPeople(), 220);
+  });
+  $('#friendInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      guard(() => findPeople());
+    }
+  });
+
+  const socialBoxEl = $('#socialBox');
+  socialBoxEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const d = btn.dataset;
+    if (d.add) guard(() => socialAction('/api/friends/request', { name: d.add }));
+    else if (d.accept) guard(() => socialAction('/api/friends/accept', { name: d.accept }));
+    else if (d.decline) guard(() => socialAction('/api/friends/decline', { name: d.decline }));
+    else if (d.cancelRequest) guard(() => socialAction('/api/friends/decline', { name: d.cancelRequest }));
+    else if (d.unfriend) guard(() => socialAction('/api/friends/remove', { name: d.unfriend }));
+    else if (d.challenge) guard(() => sendChallenge(d.challenge));
+    else if (d.cancelChallenge) guard(() => socialAction('/api/challenges/decline', { id: d.cancelChallenge }));
+  });
+
+  $('#chAccept').addEventListener('click', () => guard(() => acceptChallenge($('#chAccept').dataset.id)));
+  $('#chDecline').addEventListener('click', () => guard(() => socialAction('/api/challenges/decline', { id: $('#chDecline').dataset.id })));
+
   $('#joinBtn').addEventListener('click', () => guard(() => joinFromInput()));
   $('#codeInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') guard(() => joinFromInput());
@@ -119,6 +219,15 @@ async function boot() {
     const sq = e.target.closest('[data-sq]');
     if (sq) onSquareClick(sq.dataset.sq);
   });
+
+  $('#muteBtn').addEventListener('click', () => {
+    const muted = Sound.toggleMuted();
+    paintMute();
+    if (!muted) Sound.unlock();
+    toast(muted ? 'sound off' : 'sound on');
+  });
+  document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
+  document.addEventListener('keydown', () => Sound.unlock(), { once: true });
 
   $('#copyBtn').addEventListener('click', copyLink);
   $('#chatForm').addEventListener('submit', (e) => {
@@ -147,6 +256,13 @@ async function boot() {
 
   await loadMe();
   paintAuth();
+  if (S.me) {
+    loadSocial();
+    startSocialPolling();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && S.me) loadSocial();
+  });
   if (!S.me && localStorage.getItem('cb.pendingKey')) {
     $('#homeHint').classList.add('ok');
     $('#homeHint').textContent = 'sign in, and the coach switches on for this device.';
@@ -171,6 +287,88 @@ async function boot() {
   showScreen('home');
 }
 
+function paintTime() {
+  const seg = $('#timeSeg');
+  if (!seg) return;
+  for (const btn of seg.querySelectorAll('.seg-btn')) {
+    btn.classList.toggle('active', Number(btn.dataset.time) === S.time);
+  }
+  const note = $('#timeNote');
+  if (note) {
+    if (S.time === 0) note.textContent = 'no clock — the game runs as long as it runs';
+    else note.textContent = `${S.time} minute${S.time === 1 ? '' : 's'} each`;
+  }
+}
+
+function applyTheme(next, announce) {
+  const theme = THEMES.includes(next) ? next : 'marble';
+  S.theme = theme;
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('cb.theme', theme);
+  } catch {
+    /* private mode: the look just does not survive a reload */
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_CHROME[theme]);
+  paintTheme();
+  if (announce) toast(THEME_LABEL[theme]);
+}
+
+function paintTheme() {
+  for (const btn of document.querySelectorAll('#themeSeg .theme-btn')) {
+    btn.classList.toggle('active', btn.dataset.theme === S.theme);
+    btn.setAttribute('aria-pressed', String(btn.dataset.theme === S.theme));
+  }
+  for (const dot of document.querySelectorAll('#themeDots .theme-dot')) {
+    dot.classList.toggle('active', dot.dataset.theme === S.theme);
+    dot.setAttribute('aria-pressed', String(dot.dataset.theme === S.theme));
+  }
+}
+
+function applySet(next, announce) {
+  const set = PIECE_SET_IDS.includes(next) ? next : DEFAULT_SET;
+  S.set = set;
+  try {
+    localStorage.setItem('cb.pieces', set);
+  } catch {
+    /* private mode: the choice just does not survive a reload */
+  }
+  paintSet();
+  paintBrand();
+  renderBoard();
+  if (announce) toast(`${set} pieces`);
+}
+
+function paintSet() {
+  for (const btn of document.querySelectorAll('#setSeg .theme-btn')) {
+    btn.classList.toggle('active', btn.dataset.set === S.set);
+    btn.setAttribute('aria-pressed', String(btn.dataset.set === S.set));
+  }
+  for (const dot of document.querySelectorAll('#setDots .theme-dot')) {
+    dot.classList.toggle('active', dot.dataset.set === S.set);
+    dot.setAttribute('aria-pressed', String(dot.dataset.set === S.set));
+  }
+}
+
+// The mark on the home screen is a knight from the same set, so the set is
+// visible before a game starts.
+function paintBrand() {
+  const mark = $('#brandMark');
+  if (mark) mark.innerHTML = pieceImg(S.set, 'n', 'w');
+}
+
+function paintMute() {
+  const btn = $('#muteBtn');
+  if (!btn) return;
+  const muted = Sound.isMuted();
+  btn.classList.toggle('muted', muted);
+  btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  btn.title = muted ? 'sound off, tap to turn it on' : 'sound on, tap to mute';
+  const label = btn.querySelector('.mute-text');
+  if (label) label.textContent = muted ? 'sound off' : 'sound on';
+}
+
 async function guard(fn) {
   try {
     await fn();
@@ -193,10 +391,18 @@ function paintAuth() {
   const signed = !!S.me;
   $('#whoBox').hidden = !signed;
   $('#authBox').hidden = signed;
+  $('#socialBox').hidden = !signed;
   if (signed) {
     $('#whoName').textContent = S.me.name;
   } else if (!$('#nameInput').value) {
     $('#nameInput').value = S.name;
+  }
+  paintSocial();
+  if (!signed) {
+    S.social = null;
+    S.people = [];
+    clearInterval(S.socialTimer);
+    S.socialTimer = null;
   }
 }
 
@@ -236,6 +442,8 @@ async function signIn() {
       localStorage.setItem('cb.coach', '1');
     }
     paintAuth();
+    loadSocial();
+    startSocialPolling();
     return me;
   } catch (err) {
     if (err.data && err.data.needsKey) {
@@ -271,9 +479,17 @@ function leaveRoom() {
   S.targets = [];
   S.hint = null;
   S.hintFor = null;
+  S.moveCount = null;
+  S.gridFlip = null;
+  S.lowTurn = null;
+  S.lowWarned = false;
+  S.lowSec = null;
+  $('#pieces').replaceChildren();
+  $('#board').replaceChildren();
   history.replaceState(null, '', location.pathname);
   showScreen('home');
   paintAuth();
+  if (S.me) loadSocial();
 }
 
 async function signOut() {
@@ -288,6 +504,10 @@ async function signOut() {
   S.hint = null;
   S.selected = null;
   S.targets = [];
+  S.social = null;
+  S.people = [];
+  clearInterval(S.socialTimer);
+  S.socialTimer = null;
   localStorage.removeItem('cb.name');
   paintAuth();
   showScreen('home');
@@ -297,7 +517,7 @@ async function signOut() {
 
 async function createRoom() {
   await ensureSignedIn();
-  const data = await api('POST', '/api/rooms', { color: S.color });
+  const data = await api('POST', '/api/rooms', { color: S.color, time: S.time });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
   toast(`room ${data.code} — share the code`);
@@ -316,12 +536,265 @@ async function joinFromInput() {
 
 function enterRoom(code, state) {
   S.code = code;
+  S.moveCount = null;
+  S.gridFlip = null;
   history.replaceState(null, '', `#${code}`);
   $('#codeLabel').textContent = code;
   showScreen('room');
   applyState(state);
   connectSocket();
   startPolling();
+  clearInterval(S.clockTimer);
+  S.clockTimer = setInterval(tickClocks, 150);
+}
+
+/* ---------------------------------------------------------------- friends */
+
+const socialBox = () => $('#socialBox');
+
+function paintSocial() {
+  const signed = !!S.me;
+  const box = socialBox();
+  if (box) box.hidden = !signed;
+  if (!signed) {
+    $('#friendList').replaceChildren();
+    $('#reqList').replaceChildren();
+    $('#sentList').replaceChildren();
+    $('#findResults').replaceChildren();
+    renderChallengeBar();
+    return;
+  }
+  const social = S.social;
+  if (!social) return;
+
+  const rows = [];
+  for (const f of social.friends) {
+    const row = document.createElement('div');
+    row.className = 'friend-row';
+    const name = document.createElement('span');
+    name.className = 'fname';
+    name.textContent = f.name;
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'btn tiny';
+    play.dataset.challenge = f.name;
+    play.textContent = 'challenge';
+    const drop = document.createElement('button');
+    drop.type = 'button';
+    drop.className = 'ghost fdrop';
+    drop.dataset.unfriend = f.name;
+    drop.title = 'remove friend';
+    drop.textContent = '×';
+    row.append(name, play, drop);
+    rows.push(row);
+  }
+  if (!social.friends.length) {
+    const empty = document.createElement('p');
+    empty.className = 'social-empty';
+    empty.textContent = 'no friends yet. add someone by name and send them a game.';
+    rows.push(empty);
+  }
+  $('#friendList').replaceChildren(...rows);
+
+  const reqs = social.incoming.map((r) => {
+    const row = document.createElement('div');
+    row.className = 'req-row';
+    const text = document.createElement('span');
+    text.className = 'req-text';
+    text.textContent = `${r.name} wants to be friends`;
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'btn tiny';
+    yes.dataset.accept = r.name;
+    yes.textContent = 'accept';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'ghost';
+    no.dataset.decline = r.name;
+    no.textContent = 'no';
+    row.append(text, yes, no);
+    return row;
+  });
+  $('#reqList').replaceChildren(...reqs);
+
+  const sent = [];
+  for (const o of social.outgoing) {
+    const row = document.createElement('div');
+    row.className = 'sent-row';
+    const text = document.createElement('span');
+    text.className = 'sent-text';
+    text.textContent = `waiting for ${o.name} to say yes`;
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'ghost';
+    no.dataset.cancelRequest = o.name;
+    no.textContent = 'cancel';
+    row.append(text, no);
+    sent.push(row);
+  }
+  for (const c of social.challenges.outgoing) {
+    if (c.state !== 'open') continue;
+    const row = document.createElement('div');
+    row.className = 'sent-row';
+    const text = document.createElement('span');
+    text.className = 'sent-text';
+    text.textContent = `challenge sent to ${c.to} · ${timeWords(c.time)}`;
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'ghost';
+    no.dataset.cancelChallenge = c.id;
+    no.textContent = 'cancel';
+    row.append(text, no);
+    sent.push(row);
+  }
+  $('#sentList').replaceChildren(...sent);
+
+  renderFindResults();
+  renderChallengeBar();
+}
+
+function timeWords(minutes) {
+  return minutes ? `${minutes} min` : 'no clock';
+}
+
+function renderFindResults() {
+  const rows = S.people.map((p) => {
+    const row = document.createElement('div');
+    row.className = 'find-row';
+    const name = document.createElement('span');
+    name.className = 'fname';
+    name.textContent = p.name;
+    const act = document.createElement('button');
+    act.type = 'button';
+    act.className = p.friend ? 'ghost' : 'btn tiny';
+    if (p.friend) {
+      act.textContent = 'friend';
+      act.disabled = true;
+    } else if (p.incoming) {
+      act.textContent = 'accept';
+      act.dataset.accept = p.name;
+    } else if (p.outgoing) {
+      act.textContent = 'asked';
+      act.disabled = true;
+    } else {
+      act.textContent = 'add';
+      act.dataset.add = p.name;
+    }
+    row.append(name, act);
+    return row;
+  });
+  $('#findResults').replaceChildren(...rows);
+}
+
+// The bar shows up wherever he is, so a challenge is never missed.
+function renderChallengeBar() {
+  const bar = $('#challengeBar');
+  if (!bar) return;
+  const incoming = (S.social && S.social.challenges.incoming) || [];
+  const onHome = $('#home').classList.contains('active');
+  const next = S.me && onHome && incoming.length ? incoming[0] : null;
+  bar.hidden = !next;
+  if (!next) return;
+  $('#chText').textContent = `${next.from} challenges you · ${timeWords(next.time)}`;
+  $('#chAccept').dataset.id = next.id;
+  $('#chDecline').dataset.id = next.id;
+}
+
+async function loadSocial() {
+  if (!S.me) return null;
+  try {
+    S.social = await api('GET', '/api/social');
+    paintSocial();
+    await followAcceptedChallenge();
+  } catch (err) {
+    if (err.status === 401) {
+      S.me = null;
+      S.social = null;
+      paintAuth();
+    }
+  }
+  return S.social;
+}
+
+// The other side accepted: the board is already made, so walk into it.
+async function followAcceptedChallenge() {
+  if (!S.social || S.code) return;
+  const ready = S.social.challenges.outgoing.find((c) => c.state === 'accepted' && c.roomCode);
+  if (!ready || S.enteredFrom === ready.id) return;
+  S.enteredFrom = ready.id;
+  try {
+    const st = await api('GET', `/api/rooms/${ready.roomCode}`);
+    enterRoom(ready.roomCode, st);
+    toast(`${ready.to} said yes. good luck.`);
+  } catch {
+    S.enteredFrom = null;
+  }
+}
+
+function startSocialPolling() {
+  clearInterval(S.socialTimer);
+  S.socialTimer = setInterval(() => {
+    if (S.me && !document.hidden) loadSocial();
+  }, 4000);
+}
+
+async function socialAction(path, body) {
+  try {
+    S.social = await api('POST', path, body);
+    paintSocial();
+    // a search result can now be stale ("add" for someone who just said yes)
+    if (path.includes('/friends/')) {
+      if (($('#friendInput').value || '').trim().length >= 2) findPeople();
+      else {
+        S.people = [];
+        renderFindResults();
+      }
+    }
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function sendChallenge(name) {
+  const mine = (S.social && S.social.challenges.outgoing) || [];
+  if (mine.some((c) => c.to === name && c.state === 'open')) {
+    toast(`already waiting on ${name}`);
+    return;
+  }
+  await socialAction('/api/challenges', { name, time: S.time, color: S.color });
+  const still = (S.social && S.social.challenges.outgoing) || [];
+  if (still.some((c) => c.to === name && c.state === 'open')) {
+    toast(`challenge sent to ${name} · ${timeWords(S.time)}`);
+  }
+}
+
+async function findPeople() {
+  const q = ($('#friendInput').value || '').trim();
+  if (q.length < 2) {
+    S.people = [];
+    renderFindResults();
+    return;
+  }
+  try {
+    const data = await api('GET', `/api/people?q=${encodeURIComponent(q)}`);
+    S.people = data.people;
+  } catch {
+    S.people = [];
+  }
+  renderFindResults();
+}
+
+async function acceptChallenge(id) {
+  try {
+    const data = await api('POST', '/api/challenges/accept', { id });
+    S.social = data;
+    const st = await api('GET', `/api/rooms/${data.code}`);
+    enterRoom(data.code, st);
+    toast('the board is ready');
+  } catch (err) {
+    toast(err.message);
+    loadSocial();
+  }
 }
 
 /* ------------------------------------------------------------------ state */
@@ -329,9 +802,19 @@ function enterRoom(code, state) {
 function applyState(st) {
   if (!st || !st.you) return;
   if (S.room && st.rev < S.rev) return;
-  const fenChanged = !S.room || S.room.fen !== st.fen;
+  const prev = S.room;
+  const prevStatus = prev ? prev.status : null;
+  const sameRoom = !!(prev && prev.code === st.code);
+  const fenChanged = !prev || prev.fen !== st.fen;
   S.room = st;
   S.rev = st.rev;
+  if (typeof st.serverNow === 'number') S.skew = Date.now() - st.serverNow;
+  if (!sameRoom) {
+    S.moveCount = null;
+    S.lowTurn = null;
+    S.lowWarned = false;
+    S.lowSec = null;
+  }
   if (fenChanged) {
     S.selected = null;
     S.targets = [];
@@ -340,9 +823,137 @@ function applyState(st) {
     S.resignArmed = 0;
   }
   render();
+  noteMove(st);
+  if (st.status === 'timeout' && prevStatus === 'playing') {
+    setTimeout(() => Sound.play('checkmate'), 160);
+  }
+  tickClocks();
   // Not only when the position changes: the opponent joining flips waiting ->
   // playing with the same fen, and that is the owner's very first turn.
   maybeHint();
+}
+
+/* --------------------------------------------------------------- material */
+
+// One number, and only for the player who is ahead: the net worth of what they
+// have taken minus what the other side has taken. It comes straight from the
+// move list, so it lands on the capture, reads the same for spectators, and
+// clears with the board on a rematch. Level material shows nothing at all.
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+// Which card a colour sits in. Spectators keep white at the bottom.
+function cardForColor(color) {
+  const flip = S.room && S.room.you.color === 'b';
+  const bottomColor = flip ? 'b' : 'w';
+  return color === bottomColor ? $('#bottomPlayer') : $('#topPlayer');
+}
+
+function materialPoints(r) {
+  const points = { w: 0, b: 0 };
+  for (const m of r.moves) {
+    if (m.capture) points[m.color] += VALUE[m.capture] || 0;
+  }
+  return points;
+}
+
+function renderMaterial(r) {
+  const points = materialPoints(r);
+  const diff = points.w - points.b;
+  for (const color of ['w', 'b']) {
+    const card = cardForColor(color);
+    const badge = card && card.querySelector('.padv');
+    if (!badge) continue;
+    const lead = color === 'w' ? diff : -diff;
+    badge.hidden = lead <= 0;
+    badge.textContent = lead > 0 ? `+${lead}` : '';
+    if (lead > 0) badge.setAttribute('aria-label', `${lead} points up on material`);
+    else badge.removeAttribute('aria-label');
+  }
+}
+
+// Sound follows the move list too, once per new move, never on a reload.
+function noteMove(st) {
+  const n = st.moves.length;
+  const prev = S.moveCount;
+  S.moveCount = n;
+  if (prev === null || prev === undefined) return;
+  if (n !== prev + 1) return;
+  const m = st.moves[n - 1];
+  Sound.play(m.capture ? 'capture' : 'move');
+  if (m.mate) setTimeout(() => Sound.play('checkmate'), 180);
+  else if (m.check) setTimeout(() => Sound.play('check'), 140);
+}
+
+/* ----------------------------------------------------------------- clock */
+
+function clockOn() {
+  return !!(S.room && S.room.clock && S.room.clock.enabled);
+}
+
+function remaining(color) {
+  const c = S.room && S.room.clock;
+  if (!c || !c.enabled) return null;
+  let left = Number(c[color] || 0);
+  if (c.running && c.turn === color && c.at) left -= Math.max(0, Date.now() - S.skew - c.at);
+  return Math.max(0, left);
+}
+
+function fmtClock(ms) {
+  const left = Math.max(0, ms);
+  if (left <= 0) return '0:00';
+  const total = Math.ceil(left / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  if (left < 10000) {
+    const tenths = Math.floor((left % 1000) / 100);
+    return `${m}:${String(s).padStart(2, '0')}.${tenths}`;
+  }
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function tickClocks() {
+  const r = S.room;
+  if (!r) return;
+  const on = clockOn();
+  for (const color of ['w', 'b']) {
+    const card = cardForColor(color);
+    const el = card && card.querySelector('.pclock');
+    if (!el) continue;
+    if (!on) {
+      el.hidden = true;
+      continue;
+    }
+    const left = remaining(color);
+    el.hidden = false;
+    el.textContent = fmtClock(left);
+    el.classList.toggle('low', left > 0 && left <= 20000);
+    el.classList.toggle('zero', left <= 0);
+    el.classList.toggle('active', r.status === 'playing' && r.turn === color);
+  }
+  if (!on || r.status !== 'playing') return;
+  const mine = r.you.color;
+  if (mine !== 'w' && mine !== 'b') return;
+  const turnKey = `${r.moves.length}:${r.turn}`;
+  if (S.lowTurn !== turnKey) {
+    S.lowTurn = turnKey;
+    S.lowWarned = false;
+    S.lowSec = null;
+  }
+  if (r.turn !== mine) return;
+  const left = remaining(mine);
+  if (left > 20000 || left <= 0) return;
+  if (!S.lowWarned) {
+    S.lowWarned = true;
+    Sound.play('lowtime');
+    return;
+  }
+  if (left <= 10000) {
+    const sec = Math.ceil(left / 1000);
+    if (sec !== S.lowSec) {
+      S.lowSec = sec;
+      Sound.play('lowtime');
+    }
+  }
 }
 
 /* ----------------------------------------------------------------- socket */
@@ -436,6 +1047,7 @@ function render() {
   if (!r) return;
   $('#codeLabel').textContent = r.code;
   renderStatus(r);
+  renderTimeChip(r);
   renderPlayers(r);
   renderBoard();
   renderMoves(r);
@@ -446,6 +1058,18 @@ function render() {
 
 function colorName(c) {
   return c === 'w' ? 'white' : 'black';
+}
+
+function renderTimeChip(r) {
+  const chip = $('#timeChip');
+  const minutes = r.timeControl ? r.timeControl.minutes : 0;
+  if (minutes > 0) {
+    chip.hidden = false;
+    chip.textContent = `${minutes} min`;
+  } else {
+    chip.hidden = false;
+    chip.textContent = 'no clock';
+  }
 }
 
 function renderStatus(r) {
@@ -471,6 +1095,8 @@ function renderStatus(r) {
   const res = r.result || {};
   if (r.status === 'resigned') {
     el.textContent = res.winner === r.you.color ? 'they resigned — you win' : 'resigned';
+  } else if (r.status === 'timeout') {
+    el.textContent = `${colorName(res.flag || (res.winner === 'w' ? 'b' : 'w'))} ran out of time`;
   } else if (res.winner) {
     el.textContent = `${r.status} — ${colorName(res.winner)} wins`;
   } else {
@@ -480,15 +1106,12 @@ function renderStatus(r) {
 }
 
 function renderPlayers(r) {
-  const me = r.you.color === 'b' ? 'b' : 'w';
-  const opp = me === 'w' ? 'b' : 'w';
   const flip = r.you.color === 'b';
   const bottomColor = flip ? 'b' : 'w';
   const topColor = flip ? 'w' : 'b';
   fillCard($('#bottomPlayer'), r, bottomColor, r.you.color === bottomColor);
   fillCard($('#topPlayer'), r, topColor, r.you.color === topColor);
-  void me;
-  void opp;
+  renderMaterial(r);
 }
 
 function fillCard(el, r, color, isMe) {
@@ -502,10 +1125,108 @@ function fillCard(el, r, color, isMe) {
   el.querySelector('.ptag').textContent = tags.join(' · ');
 }
 
+/* ------------------------------------------------------------- the board */
+
+function squareXY(name, flip) {
+  const file = FILES.indexOf(name[0]);
+  const rank = Number(name[1]);
+  return { col: flip ? 7 - file : file, row: flip ? rank - 1 : 8 - rank };
+}
+
+function placePiece(el, name, flip, animate) {
+  // A piece that stays put still has to change when the set does.
+  const img = el.firstElementChild;
+  const want = pieceSrc(S.set, el.dataset.type, el.dataset.color);
+  if (img && img.getAttribute('src') !== want) img.setAttribute('src', want);
+  const { col, row } = squareXY(name, flip);
+  if (!animate) el.classList.add('no-anim');
+  el.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
+  el.dataset.sq = name;
+  if (!animate) {
+    void el.offsetWidth; // land it where it is before transitions come back
+    el.classList.remove('no-anim');
+  }
+}
+
+// Pieces live in their own layer and are moved by transform, so a move glides,
+// a capture fades, and a phone composites it instead of re-laying-out 64 squares.
+function syncPieces(grid, flip, lastMove) {
+  const layer = $('#pieces');
+  const alive = new Map();
+  for (const el of layer.children) {
+    if (el.dataset.dying === '1') continue;
+    alive.set(el.dataset.sq, el);
+  }
+
+  const wanted = [];
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const sq = grid[row][col];
+      if (sq) wanted.push({ type: sq.type, color: sq.color, name: FILES[col] + (8 - row) });
+    }
+  }
+
+  const taken = new Set();
+  const plan = new Map();
+
+  // 1. a piece that did not move stays exactly where it is
+  for (const w of wanted) {
+    const el = alive.get(w.name);
+    if (el && !taken.has(el) && el.dataset.type === w.type && el.dataset.color === w.color) {
+      taken.add(el);
+      plan.set(w, el);
+    }
+  }
+  // 2. the piece that just moved glides from its old square
+  for (const w of wanted) {
+    if (plan.has(w) || !lastMove || lastMove.to !== w.name) continue;
+    const el = alive.get(lastMove.from);
+    if (el && !taken.has(el) && el.dataset.type === w.type && el.dataset.color === w.color) {
+      taken.add(el);
+      plan.set(w, el);
+    }
+  }
+  // 3. anything else of the same kind and colour (the rook in a castling move)
+  for (const w of wanted) {
+    if (plan.has(w)) continue;
+    let pick = null;
+    for (const el of alive.values()) {
+      if (taken.has(el) || el.dataset.type !== w.type || el.dataset.color !== w.color) continue;
+      pick = el;
+      break;
+    }
+    if (pick) {
+      taken.add(pick);
+      plan.set(w, pick);
+    } else {
+      plan.set(w, null);
+    }
+  }
+
+  for (const [w, el] of plan) {
+    if (!el) {
+      const fresh = pieceElement(S.set, w.type, w.color);
+      placePiece(fresh, w.name, flip, false);
+      fresh.classList.add('appear');
+      layer.appendChild(fresh);
+      setTimeout(() => fresh.classList.remove('appear'), 260);
+      continue;
+    }
+    placePiece(el, w.name, flip, true);
+  }
+
+  // whatever is left was taken: fade it out where it stood
+  for (const el of alive.values()) {
+    if (taken.has(el)) continue;
+    el.dataset.dying = '1';
+    el.classList.add('gone');
+    setTimeout(() => el.remove(), 260);
+  }
+}
+
 function renderBoard() {
   const r = S.room;
   if (!r) return;
-  const boardEl = $('#board');
   const chess = new Chess(r.fen);
   const grid = chess.board();
   const flip = r.you.color === 'b';
@@ -513,37 +1234,39 @@ function renderBoard() {
   const targets = new Map(S.targets.map((t) => [t.to, t]));
   const hint = S.hint && S.hintFor === r.fen ? S.hint : null;
 
-  const rows = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
-  const cols = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
-
-  const frag = document.createDocumentFragment();
-  for (const row of rows) {
-    for (const col of cols) {
-      const name = FILES[col] + (8 - row);
-      const sq = grid[row][col];
-      const cell = document.createElement('div');
-      cell.className = `sq ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
-      cell.dataset.sq = name;
-      if (r.lastMove && (r.lastMove.from === name || r.lastMove.to === name)) cell.classList.add('last');
-      if (S.selected === name) cell.classList.add('sel');
-      if (targets.has(name)) {
-        cell.classList.add('target');
-        if (sq) cell.classList.add('capture');
+  const boardEl = $('#board');
+  if (S.gridFlip !== flip || boardEl.children.length !== 64) {
+    const rows = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const cols = flip ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const frag = document.createDocumentFragment();
+    for (const row of rows) {
+      for (const col of cols) {
+        const cell = document.createElement('div');
+        cell.className = `sq ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
+        cell.dataset.sq = FILES[col] + (8 - row);
+        frag.appendChild(cell);
       }
-      if (r.check && sq && sq.type === 'k' && sq.color === r.turn) cell.classList.add('check');
-      if (hint && hint.from === name) cell.classList.add('coach-from');
-      if (hint && hint.to === name) cell.classList.add('coach-to');
-      if (sq && sq.color === myColor && r.status === 'playing') cell.classList.add('mine');
-      if (sq) {
-        const piece = document.createElement('span');
-        piece.className = `piece ${sq.color}`;
-        piece.textContent = GLYPH[sq.type];
-        cell.appendChild(piece);
-      }
-      frag.appendChild(cell);
     }
+    boardEl.replaceChildren(frag);
+    S.gridFlip = flip;
   }
-  boardEl.replaceChildren(frag);
+
+  for (const cell of boardEl.children) {
+    const name = cell.dataset.sq;
+    const file = FILES.indexOf(name[0]);
+    const rank = Number(name[1]);
+    const sq = grid[8 - rank][file];
+    cell.classList.toggle('last', !!(r.lastMove && (r.lastMove.from === name || r.lastMove.to === name)));
+    cell.classList.toggle('sel', S.selected === name);
+    cell.classList.toggle('target', targets.has(name));
+    cell.classList.toggle('capture', targets.has(name) && !!sq);
+    cell.classList.toggle('check', !!(r.check && sq && sq.type === 'k' && sq.color === r.turn));
+    cell.classList.toggle('coach-from', !!(hint && hint.from === name));
+    cell.classList.toggle('coach-to', !!(hint && hint.to === name));
+    cell.classList.toggle('mine', !!(sq && sq.color === myColor && r.status === 'playing'));
+  }
+
+  syncPieces(grid, flip, r.lastMove);
 
   const svg = $('#arrows');
   svg.replaceChildren();
@@ -573,10 +1296,7 @@ function renderBoard() {
 }
 
 function center(square, flip) {
-  const file = FILES.indexOf(square[0]);
-  const rank = Number(square[1]);
-  const col = flip ? 7 - file : file;
-  const row = flip ? rank - 1 : 8 - rank;
+  const { col, row } = squareXY(square, flip);
   return { x: col + 0.5, y: row + 0.5 };
 }
 
@@ -627,7 +1347,7 @@ function renderChat(r) {
 
 function renderButtons(r) {
   const seat = r.you.color === 'w' || r.you.color === 'b';
-  const over = ['checkmate', 'stalemate', 'draw', 'resigned'].includes(r.status);
+  const over = ['checkmate', 'stalemate', 'draw', 'resigned', 'timeout'].includes(r.status);
   const resignBtn = $('#resignBtn');
   resignBtn.hidden = !seat || !(r.status === 'playing' || r.status === 'waiting');
   resignBtn.textContent = S.resignArmed ? 'tap again to resign' : 'resign';
@@ -642,7 +1362,6 @@ function cheerKind(r) {
   const mine = r.you.color;
   if (mine !== 'w' && mine !== 'b') return 'spectator';
   const iWon = res.winner && res.winner === mine;
-  const iLost = res.winner && res.winner !== mine;
   const owner = !!r.you.coach;
   if (!res.winner) return owner ? 'ownerDraw' : 'friendDraw';
   if (iWon) {
@@ -652,7 +1371,6 @@ function cheerKind(r) {
     if (plies >= 70) return 'ownerWinLong';
     return 'ownerWin';
   }
-  void iLost;
   return owner ? 'ownerLoss' : 'friendLoss';
 }
 
@@ -669,7 +1387,8 @@ function cheerFor(r) {
 function renderOverlay(r) {
   const el = $('#boardOverlay');
   if (r.status === 'waiting') {
-    el.innerHTML = `<div><div class="big">share the code</div>${r.code}<br><span style="color:#8b93a7;font-size:13px">they open this site, type the code, and the game starts</span></div>`;
+    const tc = r.timeControl && r.timeControl.minutes ? `${r.timeControl.minutes} min each` : 'no clock';
+    el.innerHTML = `<div><div class="big">share the code</div>${r.code}<br><span style="color:#8b93a7;font-size:13px">they open this site, type the code, and the game starts<br>${tc}</span></div>`;
     el.hidden = false;
     return;
   }
@@ -686,6 +1405,9 @@ function renderOverlay(r) {
   } else if (r.status === 'resigned') {
     title = 'resignation';
     sub = `${colorName(res.winner)} wins`;
+  } else if (r.status === 'timeout') {
+    title = 'time';
+    sub = `${colorName(res.flag || (res.winner === 'w' ? 'b' : 'w'))} ran out of time · ${colorName(res.winner)} wins`;
   } else if (r.status === 'stalemate') {
     title = 'stalemate';
     sub = 'nobody can move — draw';
@@ -765,7 +1487,8 @@ async function sendMove(from, to, promotion) {
     applyState(st);
   } catch (err) {
     toast(err.message);
-    if (err.status === 409 || err.status === 400) await refresh();
+    if (err.data && err.data.state) applyState(err.data.state);
+    else if (err.status === 409 || err.status === 400) await refresh();
     renderBoard();
   }
 }
@@ -787,8 +1510,8 @@ function pickPromotion(color) {
     for (const p of ['q', 'r', 'b', 'n']) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = GLYPH[p];
-      btn.style.color = color === 'w' ? '#fbfaf7' : '#23201c';
+      btn.innerHTML = pieceImg(S.set, p, color);
+      btn.setAttribute('aria-label', { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[p]);
       btn.addEventListener('click', () => {
         box.hidden = true;
         resolve(p);
@@ -900,7 +1623,8 @@ async function maybeHint() {
   }
 }
 
-boot();
-
 // handy for debugging from the console
+S.promo = pickPromotion;
 window.__cb = S;
+
+boot();

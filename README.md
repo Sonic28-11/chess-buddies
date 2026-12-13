@@ -58,7 +58,16 @@ with no incoming HTTP request or WebSocket message, so an open board keeps it aw
 5. Create it, wait for `https://something.onrender.com`, open it, and send friends
    `https://something.onrender.com/#CODE`.
 
-The catch: rooms and accounts do not survive a restart or a long idle period.
+**If you want accounts to stick, the free instance is not enough.** A free web
+service has an ephemeral filesystem: everything under `data/` is wiped on every
+deploy, restart and idle spin-down, and free instances cannot attach a disk. The
+fix is three settings on a paid instance: attach a disk mounted at `/var/data`,
+add the environment variable `DATA_DIR=/var/data`, and deploy. Nothing in the
+code changes; `DATA_DIR` is already where it writes. A disk also means one
+instance only and a few seconds of downtime per deploy, which is fine for a
+private table.
+
+The catch without a disk: rooms and accounts do not survive a restart or a long idle period.
 Everyone signs in again with the same name and password (accounts are re-created on
 first sign-in), and you re-open the `/?key=` link once. If you keep a tab open the
 heartbeat holds the service awake for the whole session.
@@ -102,10 +111,38 @@ Everyone has a name and a password, and the first sign-in with a name creates it
   have an account. No email, no confirmation.
 - Signing in again with the same name and password on another device gives the same
   account. A wrong password is refused, whatever name it's paired with.
+- **Accounts are saved on the server**, not in the browser: `data/accounts.json`
+  holds the name, a scrypt hash and a salt for each one, and `data/sessions.json`
+  keeps the signed-in sessions, so a reload, a closed laptop or a server restart
+  does not sign anyone out. Friends and challenges live in the same folder, which
+  means they are only as permanent as the disk under it. See **Play over the
+  internet** for what that means on a free host.
 - **The recovery key** (`data/config.json`, also printed on first start) does two
   things: it lets you create or reclaim the `Sonic28_11` account, and pasting it
   while signing in on any other device switches the coach on for that session, so a
   forgotten password can't lock you out of the joke.
+
+## Friends and challenges
+
+Signing in is worth it because the app remembers who your friends are.
+
+- **Adding someone.** Under **Friends** on the home card, hit *+ add someone* and
+  type a name (two letters is enough to search). The list only shows accounts
+  that exist, so there is nothing to guess: pick the name, hit *add*. They get a
+  request the next time their screen polls, and once they accept you are friends
+  on both accounts.
+- **Challenging.** Every friend row has a **challenge** button. It uses the
+  colour and the time control already picked on the home card, so *white, 5 min*
+  on your card means you get white and five minutes. They see a bar over
+  whatever screen they are on - `Islam challenges you · 5 min` - with **play**
+  and **not now**. Play makes the room and seats both players; the sender's own
+  screen walks into the same board on its next poll, with no link to copy. Not
+  now, or taking a challenge back from the sender side, clears it on both.
+- A challenge waits ten minutes, then quietly expires. Only friends can
+  challenge, and only the person it was sent to can accept it.
+- Friends, requests and challenges are per account and stored on the server
+  (`data/accounts.json`, `data/social.json`), so they are the same on a phone and
+  a laptop, and they survive a restart as long as the data folder does.
 
 ## The coach (the owner account only)
 
@@ -147,6 +184,32 @@ in again with the key.
 - Resign takes two taps. After a game ends either player can hit **rematch**, and
   when both do the colours swap.
 - A third person who opens the code watches as a spectator and cannot move.
+- **Time controls.** When you make a room you pick 1, 3, 5, 10, 15 or 30 minutes
+  per side, or **no clock**, which is an ordinary choice and not a fallback: such
+  a game can only end on the board or by resigning. The server owns the clock.
+  It stores the milliseconds each side has left and the instant the current turn
+  began, charges the side to move for the time that has passed, and decides a
+  flag fall itself on a 400 ms tick, so a closed tab, a dead socket, a reload or
+  a phone that slept through the whole game all come back to the same numbers,
+  and nobody is handed free time. Only the side to move is charged; a move stops
+  the clock and hands it over. Below 20 seconds the clock turns amber and ticks,
+  and the game ends with `black ran out of time - white wins` in the overlay.
+- **The material difference.** One number: what you have taken minus what your
+  opponent has taken (pawn 1, knight and bishop 3, rook 5, queen 9). A gold
+  `+N` sits beside the name of the player who is ahead. Nothing is drawn on the
+  other card, no minus signs, no icons and no totals, and level material shows
+  nothing at all. It is computed from the move list, so it lands on the capture,
+  reads the same for spectators, and clears with the board on a rematch.
+- **Sound.** Move, capture, check, checkmate and a quiet low-time tick, all built
+  from oscillators in `public/sound.js`, so there are no audio files and no CDN.
+  The speaker button in the top bar mutes everything and the choice is kept in
+  `localStorage`.
+- **The board** draws its pieces in their own layer and moves them by transform,
+  so a move glides, a captured piece fades out where it stood, and a phone
+  composites the animation instead of re-laying-out sixty-four squares. The
+  pieces are real SVG files vendored in `public/pieces/`, crisp at any size and
+  served from the same host. There are three classic sets: see **Three piece
+  sets**.
 - "Table talk" is a plain chat for the room.
 - When a game ends the board overlay says what happened in English, then drops an
   Egyptian Arabic line under it: praise when the owner account wins (a cheekier
@@ -154,6 +217,79 @@ in again with the key.
   when the owner loses or draws, and friendly ones for everyone else. The rematch
   button sits right under the line. The lines live in `public/lines.js`; edit that
   file to change them, nothing else needs to know.
+
+## Three looks
+
+The table can be dressed three ways. A theme is nothing but a block of CSS
+variables in `public/style.css`, so there is one place to switch and no asset to
+load:
+
+| Theme | What it is |
+| ----- | ---------- |
+| `walnut` | walnut and ivory: a wood-grain board in warm browns, ivory and ebony pieces with soft depth, cream paper panels, brass accents, serif headings |
+| `club` | the gentlemen's club: deep green baize behind dark green panels, a dark wood board, brass hairlines, ivory pieces |
+| `marble` (default) | marble and gold: a pale board with fine veining, glossy black and ivory pieces, a thin gold trim, generous white space |
+
+Default is `marble`; the switch is on the home card under **Look**, and as three small swatches in the
+room's top bar, so it can be changed mid-game. The choice is kept in
+`localStorage` (`cb.theme`) and is applied before the first paint, so nothing
+flashes. Everything is drawn from system fonts and gradients: no webfonts, no
+image files, no CDN.
+
+To add a fourth look, copy one `[data-theme="..."]` block and change its values;
+no rule below those blocks needs to know about it.
+
+## Three piece sets
+
+The pieces come in three classic sets, each vendored as twelve SVG files in
+`public/pieces/<set>/`. Nothing is fetched from a CDN and the site works with no
+network at all:
+
+| Set | Who made it | Licence |
+| --- | ----------- | ------- |
+| `merida` (default) | Armando Hernandez Marroquin, the Merida set | GPLv2+ |
+| `cburnett` | Colin M.L. Burnett, the set Wikipedia and Lichess started with | GPLv2+ |
+| `maestro` | sadsnake1 | CC BY-NC-SA 4.0 (non-commercial) |
+
+Pick one under **Pieces** on the home card, or from the three small knight
+thumbnails in the room's top bar beside the theme swatches; it can be changed
+mid-game. The choice is kept in `localStorage` (`cb.pieces`) and applies
+everywhere the app draws a piece: the board, the promotion picker and the knight
+in the header mark.
+
+`public/pieces.js` is the only file that knows the folder names. To add a fourth
+set, drop twelve `<w|b><KQRBNP>.svg` files into `public/pieces/<name>/`, add the
+name to `PIECE_SETS` there, and add a row to the licence table in
+`public/pieces/README.md`.
+
+`maestro` is non-commercial: fine for a private club, but if this ever carries
+ads or a price, use `merida` or `cburnett`.
+
+## Keeping accounts on a free host
+
+A free host has no disk, so the files in `data/` do not survive a deploy. The
+app can keep accounts, sessions, friends and challenges in a hosted Postgres
+instead, and a free one is enough for a private table.
+
+1. Make a free database at neon.tech (no card). Copy its connection string: it
+   looks like `postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb`.
+2. On the host, add one environment variable: `DATABASE_URL` set to that string.
+3. Deploy. On first start the app creates its own table (`chess_kv`) and loads
+   whatever is already in it.
+
+Nothing else changes: without `DATABASE_URL` the app uses the JSON files in
+`DATA_DIR` exactly as before, which is what a local run and the whole test
+suite do. The table is created automatically and the connection string is read
+from the environment, so it is never in the repo.
+
+Queries go over the database's HTTPS endpoint, not a TCP socket, so the app
+still installs nothing: `lib/pg-http.js` is about a hundred lines and speaks the
+same wire format Neon's own driver uses. Rooms stay on the local disk in both
+modes, since a room is a live thing that ends; a restart restores it and does
+not charge anyone for the downtime.
+
+If the database cannot be reached at startup, the server says so and keeps
+running on the local files, so the site is never down over it.
 
 ## Configuration
 
@@ -164,36 +300,55 @@ in again with the key.
 | `DATA_DIR`  | `./data`       | Where rooms, sessions and the key are stored  |
 | `OWNER_KEY` | generated      | The recovery key. Set your own phrase instead of a random one |
 | `OWNER_NAME`| `Sonic28_11`   | The account that gets the coach               |
+| `DATABASE_URL` | unset       | A Postgres connection string. Set it and accounts, sessions, friends and challenges live in the database instead of the local files |
+| `PG_HTTP_ENDPOINT` | unset | Overrides the HTTP endpoint derived from `DATABASE_URL` (used by the tests, and by a self-hosted proxy) |
 
 ## Files
 
 ```
-server.js              HTTP + WebSocket server, rooms, rules, the coach gate
+server.js              HTTP + WebSocket server, rooms, rules, clocks, the coach gate
 lib/chess.js           chess.js 1.4.0 (BSD-2-Clause), vendored so nothing to install
 lib/engine.js          alpha-beta search with piece-square tables
 lib/hint-worker.js     runs the engine off the main thread
+lib/store.js           where accounts, sessions, friends and challenges live: Postgres or local files
+lib/pg-http.js         a small Postgres client over the database's HTTPS endpoint, no package needed
 public/index.html      the two screens
-public/app.js          board rendering, moves, sockets, the coach UI
+public/app.js          board rendering, moves, clocks, the captured-pieces score, sockets
+public/pieces.js       the three piece sets: file names, the switch, and the default
+public/pieces/<set>/   twelve SVGs per set: cburnett, merida, maestro
+public/pieces/README.md  where the piece art comes from and its licences
+public/sound.js        the sounds, generated with WebAudio, and the mute switch
 public/lines.js        the end-of-game lines (edit these freely)
 public/style.css       everything visual
 test/api-test.mjs      server tests: accounts, the coach gate, rules, restart (no deps)
-test/ui-test.mjs       two-browser test, needs puppeteer-core installed separately
-test/black-test.mjs    owner plays black: the coach follows his colour, not white
+test/clock-test.mjs    the clock: flag falls on the server, no free time, no-clock games
 test/lines-test.mjs    the celebration lines: pools, no repeats, no mention of help
+test/ui-test.mjs       two-browser test: playing, the coach, the overlay, a phone
+test/features-test.mjs the picker, running clocks, the score, sounds and mute, the pieces
+test/black-test.mjs    owner plays black: the coach follows his colour, not white
+test/social-test.mjs   accounts, friends, challenges, and all of it across a restart
+test/db-test.mjs       the database path: accounts come back with the local files deleted
+test/friends-test.mjs  two browsers: add a friend, challenge, land on the same board
 ```
 
-`npm test` runs the server tests (no dependencies). The two browser tests need
-puppeteer-core and a local Chrome:
+`npm test` runs all of them. The browser suites need puppeteer-core and a local
+Chrome, and they are the only part that is not dependency-free:
 
 ```bash
 npm i puppeteer-core
-CHROME=/usr/bin/google-chrome node test/ui-test.mjs
-CHROME=/usr/bin/google-chrome node test/black-test.mjs
+CHROME=/usr/bin/google-chrome npm test
 ```
+
+Individual suites: `npm run test:api`, `test:clock`, `test:ui`, `test:features`,
+`test:social`, `test:db`, `test:friends`.
+Set `SHOTS=/some/dir` to keep the screenshots the browser tests take.
 
 ## Known limits
 
-- No clocks, no draw offers, no undo, no move history beyond the list.
+- No increments, no draw offers, no undo, no move history beyond the list.
+- A clock keeps running across a server restart from the time it had saved;
+  downtime is not charged to the player on move, so a redeploy cannot lose a
+  game by itself.
 - Rooms live in one process. Two instances behind a load balancer would not see
   each other's rooms.
 - The engine searches about a second per suggestion, so it plays like a decent

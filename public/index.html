@@ -3,8 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#12141a" />
+    <meta name="theme-color" content="#241a12" />
     <title>Chess Club</title>
+    <script>
+      // The look is picked before the first paint, so nothing flashes.
+      try {
+        var t = localStorage.getItem('cb.theme');
+        document.documentElement.dataset.theme = t === 'club' || t === 'walnut' ? t : 'marble';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'marble';
+      }
+    </script>
     <link rel="stylesheet" href="/style.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>" />
   </head>
@@ -13,7 +22,7 @@
       <!-- ---------------------------------------------------------- home -->
       <section id="home" class="screen">
         <div class="brand">
-          <div class="brand-mark">♞</div>
+          <div class="brand-mark" id="brandMark"></div>
           <h1>Chess Club</h1>
           <p class="tag">a private table for the crew</p>
         </div>
@@ -22,6 +31,21 @@
           <div id="whoBox" class="who-box" hidden>
             <span>signed in as <b id="whoName">—</b></span>
             <button id="signOutBtn" class="ghost" type="button">sign out</button>
+          </div>
+
+          <div id="socialBox" class="social" hidden>
+            <div class="social-head">
+              <span class="social-title">Friends</span>
+              <button id="addFriendBtn" class="ghost social-add" type="button">+ add someone</button>
+            </div>
+            <div id="addFriendRow" class="add-friend" hidden>
+              <input id="friendInput" maxlength="24" placeholder="their name" autocomplete="off" spellcheck="false" />
+              <button id="findBtn" class="btn tiny" type="button">find</button>
+            </div>
+            <div id="findResults" class="find-results"></div>
+            <div id="friendList" class="friend-list"></div>
+            <div id="reqList" class="req-list"></div>
+            <div id="sentList" class="sent-list"></div>
           </div>
 
           <div id="authBox">
@@ -48,6 +72,20 @@
             </div>
           </div>
 
+          <div class="time-pick">
+            <span class="seat-label">Time per side</span>
+            <div class="seg wrap" id="timeSeg" role="group" aria-label="Time per side">
+              <button type="button" class="seg-btn" data-time="1">1 min</button>
+              <button type="button" class="seg-btn" data-time="3">3 min</button>
+              <button type="button" class="seg-btn" data-time="5">5 min</button>
+              <button type="button" class="seg-btn" data-time="10">10 min</button>
+              <button type="button" class="seg-btn" data-time="15">15 min</button>
+              <button type="button" class="seg-btn" data-time="30">30 min</button>
+              <button type="button" class="seg-btn span-2" data-time="0">no clock</button>
+            </div>
+            <p class="time-note" id="timeNote">10 minutes each</p>
+          </div>
+
           <button id="createBtn" class="btn primary wide">Create a room</button>
 
           <div class="divider"><span>or join one</span></div>
@@ -60,6 +98,24 @@
           <p class="hint" id="homeHint"></p>
         </div>
 
+        <div class="theme-row">
+          <span class="theme-label">Look</span>
+          <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Table style">
+            <button type="button" class="seg-btn theme-btn" data-theme="walnut"><i class="sw sw-walnut"></i>walnut</button>
+            <button type="button" class="seg-btn theme-btn" data-theme="club"><i class="sw sw-club"></i>club</button>
+            <button type="button" class="seg-btn theme-btn" data-theme="marble"><i class="sw sw-marble"></i>marble</button>
+          </div>
+        </div>
+
+        <div class="theme-row">
+          <span class="theme-label">Pieces</span>
+          <div class="seg theme-seg" id="setSeg" role="group" aria-label="Piece set">
+            <button type="button" class="seg-btn theme-btn" data-set="cburnett"><img class="set-sw" src="/pieces/cburnett/wN.svg" alt="" />cburnett</button>
+            <button type="button" class="seg-btn theme-btn" data-set="merida"><img class="set-sw" src="/pieces/merida/wN.svg" alt="" />merida</button>
+            <button type="button" class="seg-btn theme-btn" data-set="maestro"><img class="set-sw" src="/pieces/maestro/wN.svg" alt="" />maestro</button>
+          </div>
+        </div>
+
         <p class="foot">no ads. your name and password are all it takes.</p>
       </section>
 
@@ -69,10 +125,34 @@
           <div class="room-chip">
             <span class="muted">room</span>
             <b id="codeLabel">·····</b>
+            <span class="tc-chip" id="timeChip" hidden>—</span>
             <button id="copyBtn" class="ghost" title="copy the invite link">copy link</button>
             <button id="leaveBtn" class="ghost" title="back to the home screen">leave</button>
           </div>
-          <div id="statusLabel" class="status">connecting…</div>
+          <div class="topbar-right">
+            <div class="theme-dots" id="themeDots" role="group" aria-label="Table style">
+              <button type="button" class="theme-dot" data-theme="walnut" title="walnut and ivory" aria-label="walnut and ivory"><i class="sw sw-walnut"></i></button>
+              <button type="button" class="theme-dot" data-theme="club" title="gentlemen's club" aria-label="gentlemen's club"><i class="sw sw-club"></i></button>
+              <button type="button" class="theme-dot" data-theme="marble" title="marble and gold" aria-label="marble and gold"><i class="sw sw-marble"></i></button>
+            </div>
+            <div class="theme-dots" id="setDots" role="group" aria-label="Piece set">
+              <button type="button" class="theme-dot" data-set="cburnett" title="cburnett pieces" aria-label="cburnett pieces"><img class="set-sw" src="/pieces/cburnett/wN.svg" alt="" /></button>
+              <button type="button" class="theme-dot" data-set="merida" title="merida pieces" aria-label="merida pieces"><img class="set-sw" src="/pieces/merida/wN.svg" alt="" /></button>
+              <button type="button" class="theme-dot" data-set="maestro" title="maestro pieces" aria-label="maestro pieces"><img class="set-sw" src="/pieces/maestro/wN.svg" alt="" /></button>
+            </div>
+            <button id="muteBtn" class="ghost icon-btn" type="button" aria-pressed="false" title="sound">
+              <svg class="spk on" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
+                <path class="wave" d="M15.6 8.8a4.6 4.6 0 0 1 0 6.4M18.2 6.4a8 8 0 0 1 0 11.2" />
+              </svg>
+              <svg class="spk off" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
+                <path class="wave" d="M16 9.5l5 5M21 9.5l-5 5" />
+              </svg>
+              <span class="mute-text">sound on</span>
+            </button>
+            <div id="statusLabel" class="status">connecting…</div>
+          </div>
         </header>
 
         <div class="layout">
@@ -80,11 +160,14 @@
             <div class="player-card" id="topPlayer">
               <span class="dot"></span>
               <span class="pname">—</span>
+              <span class="padv" hidden></span>
               <span class="ptag"></span>
+              <span class="pclock" hidden>—</span>
             </div>
 
             <div class="board-holder" id="boardHolder">
               <div id="board" class="board"></div>
+              <div id="pieces" class="pieces" aria-hidden="true"></div>
               <svg id="arrows" class="arrows" viewBox="0 0 8 8" preserveAspectRatio="none"></svg>
               <div id="boardOverlay" class="board-overlay" hidden></div>
             </div>
@@ -92,7 +175,9 @@
             <div class="player-card me" id="bottomPlayer">
               <span class="dot"></span>
               <span class="pname">—</span>
+              <span class="padv" hidden></span>
               <span class="ptag"></span>
+              <span class="pclock" hidden>—</span>
             </div>
 
             <div id="coachTip" class="coach-tip" hidden></div>
@@ -129,6 +214,14 @@
         <p>promote to</p>
         <div class="promo-row" id="promoRow"></div>
       </div>
+    </div>
+
+    <div id="challengeBar" class="challenge-bar" hidden>
+      <span class="ch-text" id="chText">—</span>
+      <span class="ch-actions">
+        <button id="chAccept" class="btn tiny" type="button">play</button>
+        <button id="chDecline" class="ghost ch-no" type="button">not now</button>
+      </span>
     </div>
 
     <div id="toast" class="toast" hidden></div>

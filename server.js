@@ -8,6 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
+import { createStore } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -16,6 +17,12 @@ const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 const LONG_POLL_MS = 20000;
 const MAX_BODY = 64 * 1024;
+const FLAG_TICK_MS = 400;
+
+// The only clocks a room may be created with. 0 is the ordinary "no clock"
+// choice, not a fallback: a room with no clock simply never looks at a flag.
+const TIME_CHOICES = [1, 3, 5, 10, 15, 30];
+const DEFAULT_MINUTES = 10;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -57,8 +64,29 @@ function readJson(file, fallback) {
   }
 }
 
-for (const s of readJson(path.join(DATA_DIR, 'sessions.json'), [])) sessions.set(s.token, s);
-for (const a of readJson(path.join(DATA_DIR, 'accounts.json'), [])) accounts.set(a.key, a);
+// Challenges live for ten minutes and only between friends. They are the small
+// handshake that turns a friendship into a board.
+const CHALLENGE_TTL = 10 * 60 * 1000;
+const challenges = new Map(); // id -> challenge
+
+// Accounts, sessions, friends and challenges come from a hosted Postgres when
+// DATABASE_URL is set (so they survive a host with no disk), and from the JSON
+// files in DATA_DIR otherwise (a local run, and the whole test suite).
+const DB_URL = String(process.env.DATABASE_URL || '').trim();
+const logStore = (msg) => console.log(`  ${msg}`);
+let store = createStore({ dataDir: DATA_DIR, databaseUrl: DB_URL, log: logStore });
+let seed = { accounts: [], sessions: [], challenges: [] };
+try {
+  seed = await store.load();
+} catch (err) {
+  console.error(`  the database did not answer (${err.message}).`);
+  console.error('  falling back to the local files for now; new sign-ups will only live on this machine.');
+  store = createStore({ dataDir: DATA_DIR, databaseUrl: '', log: logStore });
+  seed = await store.load();
+}
+for (const s of seed.sessions) if (s && s.token) sessions.set(s.token, s);
+for (const a of seed.accounts) if (a && a.key) accounts.set(a.key, ensureSocial(a));
+for (const c of seed.challenges) if (c && c.id) challenges.set(c.id, c);
 
 /* --------------------------------------------------------------- accounts */
 
@@ -98,6 +126,58 @@ function coachFor(session) {
   return !!(account && account.isOwner);
 }
 
+// Every account carries its own friends and the requests in flight. Accounts
+// written before this feature existed simply start empty.
+function ensureSocial(account) {
+  if (!Array.isArray(account.friends)) account.friends = [];
+  if (!Array.isArray(account.incoming)) account.incoming = [];
+  if (!Array.isArray(account.outgoing)) account.outgoing = [];
+  return account;
+}
+
+function accountOf(name) {
+  return accounts.get(accountKey(name));
+}
+
+function nameOf(key) {
+  const a = accounts.get(key);
+  return a ? a.name : String(key || '');
+}
+
+function pruneChallenges(now = Date.now()) {
+  for (const [id, c] of challenges) {
+    const age = now - c.ts;
+    // An unanswered challenge waits ten minutes. One that was answered is only
+    // kept for a minute, long enough for the sender to be told the room code.
+    if (c.state === 'open' ? age > CHALLENGE_TTL : age > 60 * 1000) challenges.delete(id);
+  }
+}
+
+function socialState(account) {
+  ensureSocial(account);
+  pruneChallenges();
+  const key = account.key;
+  const incomingChallenges = [];
+  const outgoingChallenges = [];
+  for (const c of challenges.values()) {
+    if (c.to === key && c.state === 'open') {
+      incomingChallenges.push({ id: c.id, from: c.fromName, time: c.time, color: c.color, ts: c.ts });
+    }
+    if (c.from === key && (c.state === 'open' || c.state === 'accepted')) {
+      outgoingChallenges.push({ id: c.id, to: c.toName, time: c.time, state: c.state, roomCode: c.roomCode || null });
+    }
+  }
+  incomingChallenges.sort((a, b) => b.ts - a.ts);
+  return {
+    name: account.name,
+    isOwner: !!account.isOwner,
+    friends: account.friends.map((k) => ({ name: nameOf(k) })),
+    incoming: account.incoming.map((k) => ({ name: nameOf(k) })),
+    outgoing: account.outgoing.map((k) => ({ name: nameOf(k) })),
+    challenges: { incoming: incomingChallenges, outgoing: outgoingChallenges },
+  };
+}
+
 function parseCookies(header) {
   const out = {};
   for (const part of String(header || '').split(';')) {
@@ -128,16 +208,23 @@ function roomToJson(room) {
     result: room.result,
     rematch: room.rematch,
     chat: room.chat,
+    timeControl: room.timeControl,
+    clock: room.clock,
   };
 }
 
 function newRoomObject(data) {
+  const timeControl = data.timeControl || { minutes: 0, ms: 0 };
   return {
     ...data,
     chess: new Chess(),
     rev: 1,
     waiters: [],
     lastSeen: {},
+    timeControl,
+    clock: data.clock && typeof data.clock.w === 'number'
+      ? { w: data.clock.w, b: data.clock.b, turnStartedAt: null }
+      : { w: timeControl.ms || 0, b: timeControl.ms || 0, turnStartedAt: null },
   };
 }
 
@@ -150,7 +237,12 @@ function hydrate(data) {
       break;
     }
   }
-  if (room.status === 'playing') refreshStatus(room);
+  if (room.status === 'playing') {
+    refreshStatus(room);
+    // The clock keeps the time each side had when the process stopped. Downtime
+    // is not charged to the player on move: a redeploy should not lose a game.
+    if (clockOn(room) && room.status === 'playing') room.clock.turnStartedAt = Date.now();
+  }
   return room;
 }
 
@@ -159,18 +251,41 @@ for (const data of readJson(path.join(DATA_DIR, 'rooms.json'), [])) {
 }
 
 let saveTimer = null;
+function saveNow() {
+  // rooms are always local: a room is a live thing that ends
+  try {
+    fs.writeFileSync(path.join(DATA_DIR, 'rooms.json'), JSON.stringify([...rooms.values()].map(roomToJson)));
+  } catch (err) {
+    console.error('save failed', err.message);
+  }
+  return store
+    .save({
+      accounts: [...accounts.values()],
+      sessions: [...sessions.entries()].map(([token, s]) => ({ token, ...s })),
+      challenges: [...challenges.values()],
+    })
+    .catch((err) => console.error('save failed', err.message));
+}
+
 function saveSoon() {
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    try {
-      fs.writeFileSync(path.join(DATA_DIR, 'rooms.json'), JSON.stringify([...rooms.values()].map(roomToJson)));
-      fs.writeFileSync(path.join(DATA_DIR, 'sessions.json'), JSON.stringify([...sessions.entries()].map(([token, s]) => ({ token, ...s }))));
-      fs.writeFileSync(path.join(DATA_DIR, 'accounts.json'), JSON.stringify([...accounts.values()]));
-    } catch (err) {
-      console.error('save failed', err.message);
-    }
+    saveNow();
   }, 400);
+}
+
+// A redeploy or a Ctrl-C should not lose the last few hundred milliseconds of
+// accounts, friends and challenges, so anything still pending is written now.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    await saveNow();
+    process.exit(0);
+  });
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -235,9 +350,21 @@ function sessionFrom(req) {
   return record;
 }
 
-function seatOf(room, sessionId) {
+function seatOf(room, sessionId, sessionName) {
   if (room.players.w && room.players.w.id === sessionId) return 'w';
   if (room.players.b && room.players.b.id === sessionId) return 'b';
+  // Signing in again on another phone is the same account, so the seat follows
+  // the name: a challenge accepted on the laptop is still your game on the phone.
+  if (sessionName) {
+    const wanted = accountKey(sessionName);
+    for (const color of ['w', 'b']) {
+      const p = room.players[color];
+      if (p && p.name && accountKey(p.name) === wanted) {
+        p.id = sessionId;
+        return color;
+      }
+    }
+  }
   return null;
 }
 
@@ -271,6 +398,89 @@ function refreshStatus(room) {
   }
 }
 
+/* ------------------------------------------------------------------ clocks */
+
+// A room either has a clock or it does not. "No clock" is a real choice, so
+// every clock path below returns early for it: such a game can never be lost
+// on time, only on the board or by resigning.
+function clockOn(room) {
+  return !!(room.timeControl && room.timeControl.ms > 0 && room.clock);
+}
+
+function parseTimeControl(body) {
+  const raw = body ? (body.time !== undefined ? body.time : body.minutes) : undefined;
+  if (raw === 0 || raw === '0' || raw === 'none' || raw === 'off' || raw === null) {
+    return { minutes: 0, ms: 0 };
+  }
+  const n = Number(raw);
+  if (Number.isFinite(n) && TIME_CHOICES.includes(n)) return { minutes: n, ms: n * 60 * 1000 };
+  return { minutes: DEFAULT_MINUTES, ms: DEFAULT_MINUTES * 60 * 1000 };
+}
+
+// What a side has left right now. The side to move is charged for the time since
+// the turn began, so a closed tab, a dead socket or a fresh reload changes
+// nothing: the number the server reports is the number the clock really has.
+function remainingMs(room, color, now = Date.now()) {
+  if (!clockOn(room)) return null;
+  let left = Number(room.clock[color] || 0);
+  if (room.status === 'playing' && room.clock.turnStartedAt && room.chess.turn() === color) {
+    left -= Math.max(0, now - room.clock.turnStartedAt);
+  }
+  return Math.max(0, left);
+}
+
+function clockStart(room) {
+  if (!clockOn(room)) return;
+  room.clock.turnStartedAt = Date.now();
+}
+
+function clockStop(room) {
+  if (!clockOn(room)) return;
+  room.clock.turnStartedAt = null;
+}
+
+function clockReset(room) {
+  if (!clockOn(room)) return;
+  room.clock.w = room.timeControl.ms;
+  room.clock.b = room.timeControl.ms;
+  room.clock.turnStartedAt = null;
+}
+
+// Charge the mover for the turn that just ended and hand the clock to the other
+// side. Called once per accepted move, so the arithmetic cannot drift.
+function clockCharge(room, mover) {
+  if (!clockOn(room)) return;
+  const now = Date.now();
+  const spent = room.clock.turnStartedAt ? Math.max(0, now - room.clock.turnStartedAt) : 0;
+  room.clock[mover] = Math.max(0, Number(room.clock[mover] || 0) - spent);
+  room.clock.turnStartedAt = now;
+}
+
+// The server decides a flag fall. The browser only ever draws what it is told.
+function checkFlag(room, now = Date.now()) {
+  if (!clockOn(room) || room.status !== 'playing') return false;
+  const turn = room.chess.turn();
+  if (remainingMs(room, turn, now) > 0) return false;
+  room.clock[turn] = 0;
+  room.clock.turnStartedAt = null;
+  room.status = 'timeout';
+  room.result = { winner: other(turn), reason: 'timeout', flag: turn };
+  return true;
+}
+
+function clockJson(room) {
+  if (!clockOn(room)) return { enabled: false, minutes: 0 };
+  return {
+    enabled: true,
+    minutes: room.timeControl.minutes,
+    w: remainingMs(room, 'w'),
+    b: remainingMs(room, 'b'),
+    running: room.status === 'playing',
+    turn: room.status === 'playing' ? room.chess.turn() : null,
+    at: Date.now(),
+  };
+}
+
 function lastMove(room) {
   const m = room.moves[room.moves.length - 1];
   return m ? { from: m.from, to: m.to } : null;
@@ -285,7 +495,7 @@ function isOnline(room, color) {
 }
 
 function roomState(room, session) {
-  const seat = session ? seatOf(room, session.id) : null;
+  const seat = session ? seatOf(room, session.id, session.name) : null;
   const chess = room.chess;
   return {
     code: room.code,
@@ -293,11 +503,22 @@ function roomState(room, session) {
     createdAt: room.createdAt,
     fen: chess.fen(),
     turn: chess.turn(),
-    moves: room.moves.map((m) => ({ san: m.san, from: m.from, to: m.to, color: m.color })),
+    moves: room.moves.map((m) => ({
+      san: m.san,
+      from: m.from,
+      to: m.to,
+      color: m.color,
+      capture: m.capture || null,
+      check: !!m.check,
+      mate: !!m.mate,
+    })),
     lastMove: lastMove(room),
     check: chess.isCheck(),
     status: room.status,
     result: room.result,
+    timeControl: { minutes: room.timeControl ? room.timeControl.minutes : 0 },
+    clock: clockJson(room),
+    serverNow: Date.now(),
     players: {
       w: room.players.w ? { name: room.players.w.name, online: isOnline(room, 'w') } : null,
       b: room.players.b ? { name: room.players.b.name, online: isOnline(room, 'b') } : null,
@@ -561,6 +782,181 @@ async function handleApi(req, res, url) {
     return json(res, 200, { name: session.name, coach: coachFor(session), isOwner: !!(account && account.isOwner) });
   }
 
+  // ---- friends and challenges -------------------------------------------
+  // All of it is per account and lives on the server, so the same friends are
+  // there on a phone, a laptop, or after the server restarts.
+
+  if (req.method === 'GET' && url.pathname === '/api/social') {
+    const account = accounts.get(session.account);
+    if (!account) return json(res, 401, { error: 'sign in again' });
+    return json(res, 200, socialState(account));
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/people') {
+    const me = ensureSocial(accounts.get(session.account));
+    const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
+    if (q.length < 2) return json(res, 200, { people: [] });
+    const people = [];
+    for (const a of accounts.values()) {
+      if (a.key === me.key || !a.key.includes(q)) continue;
+      people.push({
+        name: a.name,
+        friend: me.friends.includes(a.key),
+        incoming: me.incoming.includes(a.key),
+        outgoing: me.outgoing.includes(a.key),
+      });
+    }
+    people.sort((x, y) => {
+      const px = x.name.toLowerCase().startsWith(q) ? 0 : 1;
+      const py = y.name.toLowerCase().startsWith(q) ? 0 : 1;
+      return px - py || x.name.localeCompare(y.name);
+    });
+    return json(res, 200, { people: people.slice(0, 8) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/friends/request') {
+    const me = ensureSocial(accounts.get(session.account));
+    const target = accountOf(body.name);
+    if (!target) return json(res, 404, { error: 'nobody here is called that' });
+    const them = ensureSocial(target);
+    if (target.key === me.key) return json(res, 400, { error: 'that is you' });
+    if (me.friends.includes(target.key)) return json(res, 200, socialState(me));
+    if (me.incoming.includes(target.key)) {
+      // they asked first: asking back is the same as saying yes
+      me.incoming = me.incoming.filter((k) => k !== target.key);
+      them.outgoing = them.outgoing.filter((k) => k !== me.key);
+      me.friends.push(target.key);
+      them.friends.push(me.key);
+      saveSoon();
+      return json(res, 200, socialState(me));
+    }
+    if (!them.incoming.includes(me.key)) them.incoming.push(me.key);
+    if (!me.outgoing.includes(target.key)) me.outgoing.push(target.key);
+    saveSoon();
+    return json(res, 200, socialState(me));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/friends/accept') {
+    const me = ensureSocial(accounts.get(session.account));
+    const target = accountOf(body.name);
+    if (!target) return json(res, 404, { error: 'nobody here is called that' });
+    const them = ensureSocial(target);
+    if (!me.incoming.includes(target.key)) return json(res, 400, { error: 'no request from them' });
+    me.incoming = me.incoming.filter((k) => k !== target.key);
+    them.outgoing = them.outgoing.filter((k) => k !== me.key);
+    if (!me.friends.includes(target.key)) me.friends.push(target.key);
+    if (!them.friends.includes(me.key)) them.friends.push(me.key);
+    saveSoon();
+    return json(res, 200, socialState(me));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/friends/decline') {
+    const me = ensureSocial(accounts.get(session.account));
+    const target = accountOf(body.name);
+    if (!target) return json(res, 404, { error: 'nobody here is called that' });
+    const them = ensureSocial(target);
+    me.incoming = me.incoming.filter((k) => k !== target.key);
+    them.outgoing = them.outgoing.filter((k) => k !== me.key);
+    saveSoon();
+    return json(res, 200, socialState(me));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/friends/remove') {
+    const me = ensureSocial(accounts.get(session.account));
+    const target = accountOf(body.name);
+    if (!target) return json(res, 404, { error: 'nobody here is called that' });
+    const them = ensureSocial(target);
+    me.friends = me.friends.filter((k) => k !== target.key);
+    them.friends = them.friends.filter((k) => k !== me.key);
+    me.outgoing = me.outgoing.filter((k) => k !== target.key);
+    them.incoming = them.incoming.filter((k) => k !== me.key);
+    me.incoming = me.incoming.filter((k) => k !== target.key);
+    them.outgoing = them.outgoing.filter((k) => k !== me.key);
+    for (const [id, c] of challenges) {
+      if (c.state === 'open' && ((c.from === me.key && c.to === target.key) || (c.from === target.key && c.to === me.key))) challenges.delete(id);
+    }
+    saveSoon();
+    return json(res, 200, socialState(me));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/challenges') {
+    const me = ensureSocial(accounts.get(session.account));
+    const target = accountOf(body.name);
+    if (!target) return json(res, 404, { error: 'nobody here is called that' });
+    if (!me.friends.includes(target.key)) return json(res, 403, { error: 'add them as a friend first' });
+    const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'random';
+    const timeControl = parseTimeControl(body);
+    pruneChallenges();
+    for (const [id, c] of challenges) {
+      if (c.state === 'open' && c.from === me.key && c.to === target.key) challenges.delete(id);
+    }
+    const id = crypto.randomBytes(8).toString('hex');
+    challenges.set(id, {
+      id,
+      from: me.key,
+      fromName: me.name,
+      fromSession: session.id,
+      to: target.key,
+      toName: target.name,
+      time: timeControl.minutes,
+      color,
+      ts: Date.now(),
+      state: 'open',
+      roomCode: null,
+    });
+    saveSoon();
+    return json(res, 200, { id, ...socialState(me) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/challenges/accept') {
+    pruneChallenges();
+    const c = challenges.get(String(body.id || ''));
+    if (!c) return json(res, 404, { error: 'that challenge is gone' });
+    if (c.to !== session.account) return json(res, 403, { error: 'that one is not for you' });
+    if (c.state !== 'open') return json(res, 409, { error: 'that challenge is already answered' });
+    const me = accounts.get(session.account);
+    const them = accounts.get(c.from);
+    if (!me || !them) return json(res, 404, { error: 'that account is gone' });
+    // The challenger's chosen colour is theirs; a coin decides if they asked for random.
+    const chosen = c.color === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : c.color;
+    const timeControl = c.time === 0 ? { minutes: 0, ms: 0 } : { minutes: c.time, ms: c.time * 60 * 1000 };
+    const code = makeCode();
+    const room = newRoomObject({
+      code,
+      createdAt: Date.now(),
+      lastActive: Date.now(),
+      players: { w: null, b: null },
+      moves: [],
+      status: 'playing',
+      result: null,
+      rematch: { w: false, b: false },
+      chat: [{ system: true, text: `${them.name} challenged ${me.name}.`, ts: Date.now() }],
+      timeControl,
+    });
+    room.players[chosen] = { id: c.fromSession || null, name: them.name };
+    room.players[other(chosen)] = { id: session.id, name: me.name };
+    rooms.set(code, room);
+    clockStart(room);
+    c.state = 'accepted';
+    c.roomCode = code;
+    c.ts = Date.now();
+    saveSoon();
+    broadcast(room);
+    return json(res, 200, { code, color: other(chosen), ...socialState(me) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/challenges/decline') {
+    const c = challenges.get(String(body.id || ''));
+    if (!c) return json(res, 404, { error: 'that challenge is gone' });
+    if (c.to !== session.account && c.from !== session.account) return json(res, 403, { error: 'not yours' });
+    if (c.state !== 'open') return json(res, 409, { error: 'that challenge is already answered' });
+    c.state = c.to === session.account ? 'declined' : 'cancelled';
+    c.ts = Date.now();
+    saveSoon();
+    const account = accounts.get(session.account);
+    return json(res, 200, socialState(account));
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/claim') {
     const key = String(body.key || '').trim().toLowerCase();
     if ((session.claimFails || 0) >= 10) return json(res, 429, { error: 'too many tries' });
@@ -579,6 +975,7 @@ async function handleApi(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'w';
     const chosen = color === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : color;
+    const timeControl = parseTimeControl(body);
     const code = makeCode();
     const room = newRoomObject({
       code,
@@ -590,11 +987,12 @@ async function handleApi(req, res, url) {
       result: null,
       rematch: { w: false, b: false },
       chat: [],
+      timeControl,
     });
     room.players[chosen] = { id: session.id, name: session.name };
     rooms.set(code, room);
     broadcast(room);
-    return json(res, 200, { code, color: chosen });
+    return json(res, 200, { code, color: chosen, timeControl: { minutes: timeControl.minutes } });
   }
 
   const m = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{4,8})(\/[a-z-]+)?$/);
@@ -602,18 +1000,20 @@ async function handleApi(req, res, url) {
   const room = rooms.get(m[1]);
   if (!room) return json(res, 404, { error: 'no such room' });
   const action = m[2] ? m[2].slice(1) : '';
-  const seat = seatOf(room, session.id);
+  const seat = seatOf(room, session.id, session.name);
   room.lastSeen[session.id] = Date.now();
 
   if (req.method === 'GET' && action === '') {
     room.sockets = room.sockets || new Set();
     room.sockets.add(session.id);
+    if (checkFlag(room)) broadcast(room);
     return json(res, 200, roomState(room, session));
   }
 
   if (req.method === 'GET' && action === 'state') {
     room.sockets = room.sockets || new Set();
     room.sockets.add(session.id);
+    if (checkFlag(room)) broadcast(room);
     const since = Number(url.searchParams.get('rev') || 0);
     if (room.rev > since) return json(res, 200, roomState(room, session));
     return new Promise((resolve) => {
@@ -641,7 +1041,10 @@ async function handleApi(req, res, url) {
       else if (!room.players.b) mySeat = 'b';
       if (mySeat) {
         room.players[mySeat] = { id: session.id, name: session.name };
-        if (room.status === 'waiting' && room.players.w && room.players.b) room.status = 'playing';
+        if (room.status === 'waiting' && room.players.w && room.players.b) {
+          room.status = 'playing';
+          clockStart(room);
+        }
         broadcast(room);
       }
     }
@@ -650,6 +1053,10 @@ async function handleApi(req, res, url) {
 
   if (req.method === 'POST' && action === 'move') {
     if (!seat) return json(res, 403, { error: 'spectators cannot move' });
+    if (checkFlag(room)) {
+      broadcast(room);
+      return json(res, 409, { error: 'time ran out', state: roomState(room, session) });
+    }
     if (room.status === 'waiting') return json(res, 409, { error: 'waiting for an opponent' });
     if (room.status !== 'playing') return json(res, 409, { error: 'game is over' });
     if (room.chess.turn() !== seat) return json(res, 409, { error: 'not your turn' });
@@ -663,8 +1070,23 @@ async function handleApi(req, res, url) {
       return json(res, 400, { error: 'illegal move' });
     }
     if (!mv) return json(res, 400, { error: 'illegal move' });
-    room.moves.push({ san: mv.san, from: mv.from, to: mv.to, color: mv.color, promotion: mv.promotion || null });
+    const wasCapture = mv.captured || null;
+    const gaveCheck = room.chess.isCheck();
     refreshStatus(room);
+    room.moves.push({
+      san: mv.san,
+      from: mv.from,
+      to: mv.to,
+      color: mv.color,
+      promotion: mv.promotion || null,
+      // plain chess facts the table can see: a capture, a check, a mate. Nothing
+      // here is ever derived from anything a single account asked for.
+      capture: wasCapture,
+      check: gaveCheck,
+      mate: room.status === 'checkmate',
+    });
+    if (room.status === 'playing') clockCharge(room, mv.color);
+    else clockStop(room);
     room.rematch = { w: false, b: false };
     broadcast(room);
     return json(res, 200, roomState(room, session));
@@ -675,6 +1097,7 @@ async function handleApi(req, res, url) {
     if (room.status !== 'playing' && room.status !== 'waiting') return json(res, 409, { error: 'game is over' });
     room.status = 'resigned';
     room.result = { winner: other(seat), reason: 'resignation' };
+    clockStop(room);
     broadcast(room);
     return json(res, 200, roomState(room, session));
   }
@@ -691,6 +1114,8 @@ async function handleApi(req, res, url) {
       room.status = 'playing';
       room.result = null;
       room.rematch = { w: false, b: false };
+      clockReset(room);
+      clockStart(room);
       room.chat.push({ system: true, text: 'Rematch. Colours swapped.', ts: Date.now() });
     }
     broadcast(room);
@@ -823,6 +1248,14 @@ setInterval(() => {
   for (const conn of sockets) sendFrame(conn, 0x9, Buffer.alloc(0));
 }, 25000).unref();
 
+// Flag falls here, on the server, whether or not any browser is awake to see it.
+// A room with no clock is skipped, so such a game can never end this way.
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (checkFlag(room)) broadcast(room);
+  }
+}, FLAG_TICK_MS).unref();
+
 setInterval(() => {
   const cutoff = Date.now() - 1000 * 60 * 60 * 24;
   for (const [code, room] of rooms) {
@@ -853,6 +1286,12 @@ server.listen(PORT, HOST, () => {
   console.log('');
   console.log(`  open this once on your own device:  http://localhost:${PORT}/?key=${config.ownerKey}`);
   console.log('');
-  console.log('  data lives in ./data (config.json, rooms.json, sessions.json)');
+  if (store.mode === 'postgres') {
+    console.log(`  accounts, sessions, friends and challenges: postgres at ${store.where}`);
+    console.log(`  rooms: ${DATA_DIR}/rooms.json`);
+  } else {
+    console.log(`  everything lives in ${DATA_DIR} (config, accounts, sessions, rooms, challenges)`);
+    console.log('  keep that folder on a disk, or set DATABASE_URL, if accounts should survive a deploy.');
+  }
   console.log('');
 });
