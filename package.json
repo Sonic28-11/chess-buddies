@@ -1,0 +1,14 @@
+{
+  "name": "chess-buddies",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private chess rooms for you and your friends, with a coach only one account can call.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/api-test.mjs && node test/ui-test.mjs"
+  }
+}
