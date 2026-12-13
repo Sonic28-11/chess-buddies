@@ -26,6 +26,7 @@ const S = {
   keepAlive: null,
   cheerKey: null,
   cheer: null,
+  hintCooldownUntil: 0,
 };
 
 /* -------------------------------------------------------------------- api */
@@ -329,7 +330,6 @@ function applyState(st) {
   if (!st || !st.you) return;
   if (S.room && st.rev < S.rev) return;
   const fenChanged = !S.room || S.room.fen !== st.fen;
-  const firstPaint = !S.room;
   S.room = st;
   S.rev = st.rev;
   if (fenChanged) {
@@ -340,7 +340,9 @@ function applyState(st) {
     S.resignArmed = 0;
   }
   render();
-  if (fenChanged || firstPaint) maybeHint();
+  // Not only when the position changes: the opponent joining flips waiting ->
+  // playing with the same fen, and that is the owner's very first turn.
+  maybeHint();
 }
 
 /* ----------------------------------------------------------------- socket */
@@ -868,6 +870,7 @@ async function toggleCoach() {
 async function maybeHint() {
   const r = S.room;
   if (!r) return;
+  if (S.hintCooldownUntil && Date.now() < S.hintCooldownUntil) return;
   const mine = r.you.color === 'w' || r.you.color === 'b';
   const eligible = S.coach && r.you.coach && mine && r.status === 'playing' && r.turn === r.you.color;
   if (!eligible) {
@@ -889,6 +892,7 @@ async function maybeHint() {
     }
   } catch (err) {
     S.hintFor = null;
+    S.hintCooldownUntil = Date.now() + 2000;
     if (err.status === 403) {
       S.coach = false;
       localStorage.setItem('cb.coach', '0');

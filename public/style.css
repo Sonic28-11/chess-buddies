@@ -835,13 +835,3 @@ input::placeholder {
   max-width: 88vw;
   text-align: center;
 }
-
-/* ----------------------------------------------------------------- credit */
-
-.credit {
-  text-align: center;
-  color: #5c6478;
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  padding: 10px 14px 22px;
-}

@@ -10,6 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.join(here, '..', 'server.js');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 import { LINES } from '../public/lines.js';
+import { Chess } from '../lib/chess.js';
 
 const PORT = 8098;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -133,6 +134,16 @@ try {
 
   ok((await A.$eval('#topPlayer .pname', (el) => el.textContent)) === 'Omar', 'owner sees the friend at the table');
   ok((await B.$eval('#topPlayer .pname', (el) => el.textContent)) === 'Sonic28_11', 'friend sees the owner at the table');
+
+  // his very first turn: the room just went waiting -> playing, no move played yet
+  await A.waitForSelector('.sq.coach-from', { timeout: 10000 });
+  const firstHint = await A.evaluate(() => window.__cb.hint);
+  const firstBoard = new Chess(await A.evaluate(() => window.__cb.room.fen));
+  const firstPiece = firstHint && firstBoard.get(firstHint.from);
+  ok(!!firstHint && firstPiece && firstPiece.color === 'w', 'the coach glows on his very first turn, before any move', firstHint);
+  ok((await count(A, '.sq.coach-from')) === 1 && (await count(A, '.sq.coach-to')) === 1, 'exactly one suggested move is drawn');
+  ok((await count(B, '.sq.coach-from')) === 0 && B.hintCalls === 0, 'the friend sees nothing and asks for nothing on that turn');
+  await A.screenshot({ path: `${SHOTS}/13-first-turn-coach.png` });
 
   // ---- real time play, illegal clicks
   await move(A, B, 'e2', 'e4', 1, 'e4');
