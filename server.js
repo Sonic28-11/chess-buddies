@@ -8,7 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
-import { commentFor } from './lib/teacher.js';
+import { commentFor, gradeMove, reasonFor } from './lib/teacher.js';
 import { createStore } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -245,6 +245,90 @@ function archiveGame(room, sides, res) {
     side.account.games.unshift(entry);
     if (side.account.games.length > 60) side.account.games.length = 60;
   }
+  saveSoon();
+}
+
+/* ------------------------------------------------- games brought in from outside */
+
+// A link to a game on lichess or chess.com, or the PGN itself. Nothing is
+// trusted to be the right shape: it is parsed with chess.js and refused if the
+// moves do not replay cleanly.
+async function readImportedGame(text) {
+  const raw = String(text || '').trim();
+  if (!raw) throw new Error('empty');
+  const lichess = raw.match(/lichess\.org\/(?:game\/)?([A-Za-z0-9]{8})/);
+  if (lichess) {
+    const res = await fetch(`https://lichess.org/game/export/${lichess[1]}?pgn=1&clocks=0&evals=0`, {
+      headers: { accept: 'application/x-chess-pgn, text/plain' },
+    });
+    if (!res.ok) throw new Error('lichess refused that link');
+    return { pgn: await res.text(), source: 'lichess' };
+  }
+  const chesscom = raw.match(/chess\.com\/game\/(?:live|daily)\/(\d+)/);
+  if (chesscom) {
+    const res = await fetch(`https://api.chess.com/pub/game/${chesscom[1]}`, {
+      headers: { 'user-agent': 'chess-buddies' },
+    });
+    if (!res.ok) throw new Error('chess.com did not hand that game over; paste its PGN instead');
+    const data = await res.json();
+    if (!data || !data.pgn) throw new Error('chess.com sent no moves');
+    return { pgn: data.pgn, source: 'chess.com' };
+  }
+  if (/\[Event |\[Site |\b1\./.test(raw)) return { pgn: raw, source: 'pgn' };
+  throw new Error('that is not a game link or a PGN');
+}
+
+// Eslam reads the imported game move by move, in the background, and keeps the
+// moves that cost something. Same engine, same reasons, as the lesson.
+async function reviewImportedGame(account, entry) {
+  const you = entry.you;
+  const sign = you === 'w' ? 1 : -1;
+  const board = new Chess();
+  const review = [];
+  const grades = { good: 0, fine: 0, inaccuracy: 0, mistake: 0 };
+  let played = 0;
+  for (let i = 0; i < entry.moves.length && played < 32; i++) {
+    const fenBefore = board.fen();
+    const mv = board.move(entry.moves[i]);
+    if (!mv) break;
+    if (mv.color !== you) continue;
+    played += 1;
+    let best = await askEngine(fenBefore, 400, null);
+    if (!best || !best.result) best = await askEngine(fenBefore, 900, null);
+    const bestMove = best && best.result ? best.result : null;
+    let afterScore = null;
+    let mateAgainst = false;
+    if (!bestMove || bestMove.san !== mv.san) {
+      const probe = new Chess(fenBefore);
+      probe.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+      if (!probe.isGameOver()) {
+        const after = await askEngine(probe.fen(), 400, null);
+        if (after && after.result) {
+          afterScore = after.result.score;
+          mateAgainst = typeof after.result.mateIn === 'number' && after.result.mateIn > 0;
+        }
+      }
+    }
+    const grade = gradeMove({
+      playedSan: mv.san,
+      bestSan: bestMove ? bestMove.san : null,
+      bestScore: bestMove ? bestMove.score : null,
+      afterScore,
+      humanSign: sign,
+      mateAgainst,
+    });
+    if (grades[grade] !== undefined) grades[grade] += 1;
+    if (grade === 'inaccuracy' || grade === 'mistake') {
+      review.push({
+        n: Math.ceil((i + 1) / 2),
+        san: mv.san,
+        best: bestMove ? bestMove.san : null,
+        grade,
+        reason: bestMove ? reasonFor(fenBefore, bestMove) : 'general',
+      });
+    }
+  }
+  entry.teacher = { review, grades, pending: false };
   saveSoon();
 }
 
@@ -1164,6 +1248,54 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/import') {
+    const account = accounts.get(session.account);
+    if (!account) return json(res, 401, { error: 'sign in first' });
+    const you = body.color === 'b' ? 'b' : 'w';
+    let parsed;
+    try {
+      parsed = await readImportedGame(body.text);
+    } catch (err) {
+      return json(res, 400, { error: err.message || 'could not read that game' });
+    }
+    const game = new Chess();
+    try {
+      game.loadPgn(parsed.pgn);
+    } catch {
+      return json(res, 400, { error: 'those moves do not replay' });
+    }
+    const moves = game.history();
+    if (!moves.length) return json(res, 400, { error: 'that game has no moves' });
+    const headers = game.header() || {};
+    const resultTag = String(headers.Result || '*');
+    const winner = resultTag === '1-0' ? 'w' : resultTag === '0-1' ? 'b' : null;
+    const stamp = Date.now();
+    const entry = {
+      id: `imp-${stamp.toString(36)}-${crypto.randomBytes(2).toString('hex')}`,
+      code: null,
+      ts: stamp,
+      you,
+      foeName: you === 'w' ? headers.Black || '—' : headers.White || '—',
+      foeKey: null,
+      foeBot: null,
+      moves,
+      result: { winner, reason: 'imported' },
+      timeControl: null,
+      imported: { source: parsed.source, url: String(body.text || '').slice(0, 200) },
+      teacher: { review: [], grades: null, pending: true },
+    };
+    if (!account.games) account.games = [];
+    account.games.unshift(entry);
+    if (account.games.length > 60) account.games.length = 60;
+    saveSoon();
+    reviewImportedGame(account, entry).catch((err) => {
+      console.error('import review failed', err && err.message);
+      entry.teacher = { review: [], grades: null, pending: false };
+      saveSoon();
+    });
+    return json(res, 200, { id: entry.id, moves: moves.length });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/games') {
     const account = accounts.get(session.account);
     const games = ((account && account.games) || []).map((g) => ({
@@ -1176,6 +1308,8 @@ async function handleApi(req, res, url) {
       moves: g.moves.length,
       result: g.result,
       teacher: !!g.teacher,
+      pending: !!(g.teacher && g.teacher.pending),
+      imported: g.imported ? g.imported.source : null,
       timeControl: g.timeControl || null,
     }));
     return json(res, 200, { games });

@@ -164,6 +164,20 @@
             <div class="card">
               <h2 class="card-title" data-i18n="arc.title">your games</h2>
               <p class="card-sub" data-i18n="arc.sub">every finished game, with what Eslam said about it.</p>
+              <div class="import-box">
+                <label class="field">
+                  <span data-i18n="arc.importLabel">bring a game in</span>
+                  <input id="importInput" type="text" autocomplete="off" placeholder="https://lichess.org/..." data-i18n-ph="arc.importPh" />
+                </label>
+                <div class="import-row">
+                  <div class="seg" id="importSide">
+                    <button type="button" class="seg-btn active" data-color="w" data-i18n="arc.iPlayedWhite">I played white</button>
+                    <button type="button" class="seg-btn" data-color="b" data-i18n="arc.iPlayedBlack">I played black</button>
+                  </div>
+                  <button id="importBtn" class="btn primary" type="button" data-i18n="arc.importBtn">import</button>
+                </div>
+                <p class="import-hint" id="importHint" data-i18n="arc.importHint">a lichess link or a PGN from chess.com.</p>
+              </div>
               <div id="archiveBody" class="archive-body"></div>
             </div>
           </section>
