@@ -25,6 +25,32 @@
   --ls-muted: #8fa3ad;
   --ls-sq-light: #2b5468;
   --ls-sq-dark: #1b3a47;
+
+  /* the path and the feedback sheets, so a palette can recolour the whole
+     teaching system in one block instead of chasing rules */
+  --duo-path-from: #62d80a;
+  --duo-path-to: #4fb302;
+  --duo-path-lip: #46a302;
+  --duo-tag-ink: #cbd9e1;
+  --duo-bubble-ink: #d5e2ea;
+  --duo-ok-bg: #1d3d1a;
+  --duo-ok-line: #2f6b22;
+  --duo-ok-title: #a6f06a;
+  --duo-ok-why: #d9e6dd;
+  --duo-bad-bg: #3c1a1d;
+  --duo-bad-line: #6b2327;
+  --duo-bad-title: #ff8b8b;
+  --duo-bad-sub: #ffd7d7;
+  --duo-bad-why: #f0dcdc;
+  --duo-dark-piece: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.45));
+  --duo-light-piece: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+  --duo-hearts-ink: #4bd3e8;
+  --duo-choice-sel-bg: #14384a;
+  --duo-choice-sel-ink: #7fd8ff;
+  --duo-done-from: #2f6b22;
+  --duo-done-to: #17381a;
+  --duo-streak-ink: #ffb347;
+  --duo-hi-ink: #a560e8;
 }
 
 /* ------------------------------------------------------------------- path */
@@ -77,9 +103,9 @@
   gap: 8px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #62d80a, #4fb302);
+  background: linear-gradient(180deg, var(--duo-path-from), var(--duo-path-to));
   color: #fff;
-  box-shadow: 0 4px 0 var(--duo-green-lip);
+  box-shadow: 0 4px 0 var(--duo-path-lip);
 }
 .duo-unit-tag {
   font-size: 11px;
@@ -258,9 +284,9 @@ body.duo-locked { overflow: hidden; }
   gap: 3px;
   font-size: 17px;
   font-weight: 800;
-  color: #4bd3e8;
+  color: var(--duo-hearts-ink);
 }
-.duo-hearts .duo-ic { width: 18px; height: 18px; fill: #4bd3e8; }
+.duo-hearts .duo-ic { width: 18px; height: 18px; fill: var(--duo-hearts-ink); }
 
 .duo-body {
   flex: 1;
@@ -279,7 +305,7 @@ body.duo-locked { overflow: hidden; }
   padding: 5px 11px;
   border-radius: 999px;
   background: var(--ls-panel);
-  color: #cbd9e1;
+  color: var(--duo-tag-ink);
   font-size: 12px;
   font-weight: 800;
 }
@@ -290,7 +316,7 @@ body.duo-locked { overflow: hidden; }
   font-size: 25px;
   font-weight: 800;
   line-height: 1.32;
-  color: #fff;
+  color: var(--ls-text);
 }
 
 .duo-say { display: flex; align-items: flex-start; gap: 8px; }
@@ -311,7 +337,7 @@ body.duo-locked { overflow: hidden; }
   border-radius: 14px;
   background: var(--ls-panel);
   border: 2px solid var(--ls-line);
-  color: #d5e2ea;
+  color: var(--duo-bubble-ink);
   font-size: 14.5px;
   line-height: 1.55;
 }
@@ -325,7 +351,7 @@ body.duo-locked { overflow: hidden; }
 }
 [dir="rtl"] .duo-bubble::after { right: -18px; border-left-color: var(--ls-panel); }
 [dir="ltr"] .duo-bubble::after { left: -18px; border-right-color: var(--ls-panel); }
-.duo-hi { color: var(--duo-purple); font-weight: 800; }
+.duo-hi { color: var(--duo-hi-ink); font-weight: 800; }
 
 .duo-card {
   padding: 14px 16px;
@@ -370,8 +396,8 @@ body.duo-locked { overflow: hidden; }
 }
 .duo-sq.dark { background: var(--ls-sq-dark); }
 .duo-sq img { width: 88%; height: 88%; object-fit: contain; pointer-events: none; }
-.duo-sq.dark img { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.45)); }
-.duo-sq.light img { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+.duo-sq.dark img { filter: var(--duo-dark-piece); }
+.duo-sq.light img { filter: var(--duo-light-piece); }
 .duo-sq.sel { box-shadow: inset 0 0 0 3px var(--duo-gold); }
 .duo-sq.moved { box-shadow: inset 0 0 0 3px rgba(255, 209, 102, 0.75); }
 .duo-sq.target::after {
@@ -411,7 +437,7 @@ body.duo-locked { overflow: hidden; }
   cursor: pointer;
   font-family: var(--font-ui);
 }
-.duo-choice.sel { border-color: var(--duo-blue); background: #14384a; color: #7fd8ff; }
+.duo-choice.sel { border-color: var(--duo-blue); background: var(--duo-choice-sel-bg); color: var(--duo-choice-sel-ink); }
 .duo-choice.gone { opacity: 0.35; }
 
 .duo-foot-bar {
@@ -475,8 +501,8 @@ body.duo-locked { overflow: hidden; }
   from { transform: translateY(18px); opacity: 0.6; }
   to { transform: translateY(0); opacity: 1; }
 }
-.duo-sheet[data-state="ok"] { background: #1d3d1a; border-top: 2px solid #2f6b22; }
-.duo-sheet[data-state="bad"] { background: #3c1a1d; border-top: 2px solid #6b2327; }
+.duo-sheet[data-state="ok"] { background: var(--duo-ok-bg); border-top: 2px solid var(--duo-ok-line); }
+.duo-sheet[data-state="bad"] { background: var(--duo-bad-bg); border-top: 2px solid var(--duo-bad-line); }
 .duo-sheet-head { display: flex; align-items: flex-start; gap: 10px; }
 .duo-sheet-ic {
   width: 30px;
@@ -492,10 +518,11 @@ body.duo-locked { overflow: hidden; }
 .duo-sheet[data-state="bad"] .duo-sheet-ic { background: var(--duo-red); color: #3c1a1d; }
 .duo-sheet-ic .duo-ic { width: 15px; height: 15px; fill: currentColor; }
 .duo-sheet-title { font-size: 19px; font-weight: 800; }
-.duo-sheet[data-state="ok"] .duo-sheet-title { color: #a6f06a; }
-.duo-sheet[data-state="bad"] .duo-sheet-title { color: #ff8b8b; }
-.duo-sheet-sub { margin: 2px 0 0; font-size: 14px; color: #ffd7d7; }
-.duo-sheet-why { margin: 8px 0 12px; font-size: 14px; line-height: 1.55; color: #d9e6dd; }
+.duo-sheet[data-state="ok"] .duo-sheet-title { color: var(--duo-ok-title); }
+.duo-sheet[data-state="bad"] .duo-sheet-title { color: var(--duo-bad-title); }
+.duo-sheet-sub { margin: 2px 0 0; font-size: 14px; color: var(--duo-bad-sub); }
+.duo-sheet-why { margin: 8px 0 12px; font-size: 14px; line-height: 1.55; color: var(--duo-ok-why); }
+.duo-sheet[data-state="bad"] .duo-sheet-why { color: var(--duo-bad-why); }
 .duo-sheet .duo-main { width: 100%; }
 
 /* lesson complete */
@@ -508,7 +535,7 @@ body.duo-locked { overflow: hidden; }
   display: grid;
   place-items: center;
   font-size: 52px;
-  background: radial-gradient(circle at 40% 30%, #2f6b22, #17381a);
+  background: radial-gradient(circle at 40% 30%, var(--duo-done-from), var(--duo-done-to));
   box-shadow: 0 0 0 8px rgba(88, 204, 2, 0.16);
 }
 .duo-done-title { margin: 8px 0 0; font-size: 28px; font-weight: 800; color: var(--duo-gold); }
@@ -532,7 +559,7 @@ body.duo-locked { overflow: hidden; }
 .duo-stat.xp span { background: rgba(255, 200, 0, 0.16); color: var(--duo-gold); }
 .duo-stat.acc span { background: rgba(88, 204, 2, 0.16); color: var(--duo-green-hi); }
 .duo-stat b { display: block; margin-top: 8px; font-size: 24px; color: #fff; }
-.duo-streak-line { margin: 12px 0 0; font-size: 15px; font-weight: 700; color: #ffb347; display: inline-flex; align-items: center; gap: 6px; }
+.duo-streak-line { margin: 12px 0 0; font-size: 15px; font-weight: 700; color: var(--duo-streak-ink); display: inline-flex; align-items: center; gap: 6px; }
 .duo-streak-line .duo-ic { width: 16px; height: 16px; fill: var(--duo-flame); }
 
 @media (max-height: 700px) {
@@ -540,3 +567,184 @@ body.duo-locked { overflow: hidden; }
   .duo-face { width: 56px; height: 56px; }
   .duo-board { max-width: 300px; }
 }
+
+/* ===========================================================================
+   Three palettes the user can try before anything is chosen. Nothing here is
+   the default: the room above is what he has now, and these only apply when
+   the look tab sets data-duo-palette on <html>.
+   =========================================================================== */
+
+/* A. ليلي ملكي — a royal violet night, gold trim, brighter board squares */
+[data-duo-palette="royal"] {
+  --duo-green: #7c5cff;
+  --duo-green-lip: #5f43d6;
+  --duo-green-hi: #a58bff;
+  --duo-blue: #4bd3e8;
+  --duo-gold: #ffd166;
+  --duo-flame: #ff9f45;
+  --duo-path-from: #8b6bff;
+  --duo-path-to: #6b4ae0;
+  --duo-path-lip: #553ab8;
+  --ls-bg: #14122b;
+  --ls-panel: #1e1b3d;
+  --ls-line: #34305c;
+  --ls-text: #f3f1ff;
+  --ls-muted: #a7a2d0;
+  --ls-sq-light: #3b3570;
+  --ls-sq-dark: #241f4a;
+  --duo-tag-ink: #cfc9f2;
+  --duo-bubble-ink: #ded9f8;
+  --duo-ok-bg: #16302a;
+  --duo-ok-line: #2b5c4b;
+  --duo-ok-title: #6ee7b7;
+  --duo-ok-why: #d7ece4;
+  --duo-bad-bg: #35162a;
+  --duo-bad-line: #6b2350;
+  --duo-bad-title: #ff8fc4;
+  --duo-bad-sub: #ffd3e8;
+  --duo-bad-why: #f2dce9;
+  --duo-hearts-ink: #7ee0ff;
+  --duo-choice-sel-bg: #2a2560;
+  --duo-choice-sel-ink: #b9a8ff;
+  --duo-done-from: #4b3a9e;
+  --duo-done-to: #241f4a;
+  --duo-streak-ink: #ffb86b;
+  --duo-dark-piece: drop-shadow(0 0 2px rgba(255, 255, 255, 0.5));
+  --duo-hi-ink: #ffd166;
+}
+
+/* B. زمردي — the club's baize: deep green room, brass trim, warm board */
+[data-duo-palette="emerald"] {
+  --duo-green: #3ecf8e;
+  --duo-green-lip: #2aa870;
+  --duo-green-hi: #7ef0b8;
+  --duo-blue: #5ec8d8;
+  --duo-gold: #f0c04a;
+  --duo-flame: #ffa040;
+  --duo-path-from: #35b981;
+  --duo-path-to: #1f8a63;
+  --duo-path-lip: #16714f;
+  --ls-bg: #0c1f18;
+  --ls-panel: #123026;
+  --ls-line: #1e4b3b;
+  --ls-text: #eefaf3;
+  --ls-muted: #8fb8a6;
+  --ls-sq-light: #2f6b52;
+  --ls-sq-dark: #1c4636;
+  --duo-tag-ink: #c3e3d5;
+  --duo-bubble-ink: #d6ece2;
+  --duo-ok-bg: #123023;
+  --duo-ok-line: #235c44;
+  --duo-ok-title: #8ff0bd;
+  --duo-ok-why: #dbeee4;
+  --duo-bad-bg: #351a19;
+  --duo-bad-line: #6b2a26;
+  --duo-bad-title: #ff9d8f;
+  --duo-bad-sub: #ffd6cf;
+  --duo-bad-why: #f0dedb;
+  --duo-hearts-ink: #6fe0c0;
+  --duo-choice-sel-bg: #143b2c;
+  --duo-choice-sel-ink: #8ff0bd;
+  --duo-done-from: #2b7d5c;
+  --duo-done-to: #123026;
+  --duo-streak-ink: #ffc16b;
+  --duo-dark-piece: drop-shadow(0 0 2px rgba(255, 255, 255, 0.5));
+  --duo-hi-ink: #8ff0bd;
+}
+
+/* C. نهار — a light room for daylight: cream page, ink text, the marble board */
+[data-duo-palette="day"] {
+  --duo-green: #2f9e5f;
+  --duo-green-lip: #247c49;
+  --duo-green-hi: #6ed39a;
+  --duo-blue: #1f7fa8;
+  --duo-gold: #c98a00;
+  --duo-flame: #e07800;
+  --duo-path-from: #37b06c;
+  --duo-path-to: #26894f;
+  --duo-path-lip: #1d6d3f;
+  --ls-bg: #f7f4ec;
+  --ls-panel: #ffffff;
+  --ls-line: #e2dac7;
+  --ls-text: #241a12;
+  --ls-muted: #7a6752;
+  --ls-sq-light: #ecdcbe;
+  --ls-sq-dark: #a9764a;
+  --duo-tag-ink: #5c5346;
+  --duo-bubble-ink: #33291d;
+  --duo-ok-bg: #e8f7ea;
+  --duo-ok-line: #b6e3c0;
+  --duo-ok-title: #1d7a3c;
+  --duo-ok-why: #23402c;
+  --duo-bad-bg: #fdecec;
+  --duo-bad-line: #f2c4c4;
+  --duo-bad-title: #b3242a;
+  --duo-bad-sub: #8f2a2a;
+  --duo-bad-why: #4a2222;
+  --duo-hearts-ink: #1f7fa8;
+  --duo-choice-sel-bg: #e6f3fa;
+  --duo-choice-sel-ink: #135d7d;
+  --duo-done-from: #d9f0e2;
+  --duo-done-to: #bfe4cd;
+  --duo-streak-ink: #b35c00;
+  --duo-dark-piece: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+  --duo-light-piece: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  --duo-hi-ink: #7b3fbf;
+}
+
+/* the day palette is a light room: a few pieces of chrome read better darker */
+[data-duo-palette="day"] .duo-x { color: #8a7a63; }
+[data-duo-palette="day"] .duo-bar { background: #e6dfcd; }
+[data-duo-palette="day"] .duo-main[disabled] { background: #e6dfcd; color: #a2947d; }
+[data-duo-palette="day"] .duo-choice { background: #fff; color: #241a12; }
+[data-duo-palette="day"] .duo-choice.sel { background: var(--duo-choice-sel-bg); }
+[data-duo-palette="day"] .duo-card,
+[data-duo-palette="day"] .duo-note { background: #fff; }
+[data-duo-palette="day"] .duo-face { border-color: #e2dac7; background: #efe7d6; }
+[data-duo-palette="day"] .duo-sheet { box-shadow: 0 -10px 30px -18px rgba(36, 26, 18, 0.35); }
+[data-duo-palette="day"] .duo-stat { background: #fff; }
+[data-duo-palette="day"] .duo-stat b { color: #241a12; }
+[data-duo-palette="day"] .duo-done-sub { color: #7a6752; }
+
+/* ------------------------------------------------- the palette picker */
+.palette-title { margin-top: 18px; }
+.palette-seg { flex-wrap: wrap; }
+.palette-btn { display: inline-flex; align-items: center; gap: 6px; }
+.palette-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.dot-now { background: linear-gradient(135deg, #58cc02 0 50%, #131f24 50% 100%); }
+.dot-royal { background: linear-gradient(135deg, #a58bff 0 50%, #14122b 50% 100%); }
+.dot-emerald { background: linear-gradient(135deg, #3ecf8e 0 50%, #0c1f18 50% 100%); }
+.dot-day { background: linear-gradient(135deg, #2f9e5f 0 50%, #f7f4ec 50% 100%); }
+
+/* a palette takes the lessons tab with it, so the path is the same room the
+   lesson opens into instead of a light page with a dark room behind it */
+[data-duo-palette] .tab-panel[data-panel="learn"] {
+  background: var(--ls-bg);
+  border-radius: 18px;
+  padding: 14px 12px 18px;
+  border: 1px solid var(--ls-line);
+}
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-chip {
+  background: var(--ls-panel);
+  color: var(--ls-text);
+}
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-sub,
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-foot,
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-node-label { color: var(--ls-muted); }
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-start {
+  background: var(--ls-panel);
+  border-color: var(--duo-green);
+  color: var(--duo-green);
+}
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-node[data-state="locked"] {
+  background: var(--ls-panel);
+  color: var(--ls-muted);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+}
+[data-duo-palette] .tab-panel[data-panel="learn"] .duo-node[data-state="locked"] .duo-ic { fill: var(--ls-muted); }
