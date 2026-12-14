@@ -1133,6 +1133,24 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (url.pathname === '/api/puzzles' && req.method === 'GET') {
+    const account = accounts.get(session.account);
+    return json(res, 200, { solved: account && account.puzzles ? Object.keys(account.puzzles) : [] });
+  }
+
+  if (url.pathname === '/api/puzzles' && req.method === 'POST') {
+    const account = accounts.get(session.account);
+    if (!account) return json(res, 401, { error: 'sign in first' });
+    const id = String(body.id || '');
+    if (!/^p\d\d$/.test(id)) return json(res, 400, { error: 'unknown puzzle' });
+    if (!account.puzzles) account.puzzles = {};
+    if (!account.puzzles[id]) {
+      account.puzzles[id] = Date.now();
+      saveSoon();
+    }
+    return json(res, 200, { solved: Object.keys(account.puzzles) });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/me') {
     const account = accounts.get(session.account);
     return json(res, 200, { name: session.name, coach: coachFor(session), coachMode: coachKind(session) || false, isOwner: !!(account && account.isOwner) });

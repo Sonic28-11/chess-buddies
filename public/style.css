@@ -2399,3 +2399,148 @@ input::placeholder {
   margin: 0 0 16px;
   opacity: 0.8;
 }
+
+/* ------------------------------------------------------ tactics trainer */
+.pz-card {
+  border: 1px solid rgba(36, 26, 18, 0.12);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 18px;
+  background: #fffdf7;
+}
+.pz-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pz-title {
+  font-size: 16px;
+  margin: 0 0 2px;
+}
+.pz-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.72;
+  max-width: 34ch;
+}
+.pz-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pz-level {
+  font-weight: 700;
+  color: #8a5a2b;
+}
+.pz-progress {
+  opacity: 0.7;
+}
+.pz-wrap {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.pz-board {
+  width: 200px;
+  height: 200px;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(36, 26, 18, 0.25);
+  transition: transform 0.12s ease;
+}
+.pz-board.wrong {
+  transform: translateX(-4px);
+  box-shadow: 0 0 0 3px rgba(180, 60, 40, 0.35);
+}
+.pz-sq {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: #f0e2cd;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pz-sq.dark {
+  background: #b58863;
+}
+.pz-sq img {
+  width: 88%;
+  height: 88%;
+  pointer-events: none;
+}
+.pz-sq.sel {
+  box-shadow: inset 0 0 0 3px rgba(40, 90, 160, 0.75);
+}
+.pz-sq.target::after {
+  content: '';
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: rgba(30, 30, 30, 0.28);
+}
+.pz-side {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pz-status {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  min-height: 2.6em;
+}
+.pz-status.good {
+  color: #1f6b3a;
+  font-weight: 700;
+}
+.pz-status.bad {
+  color: #9b2f22;
+}
+.pz-why {
+  border-radius: 12px;
+  background: rgba(240, 226, 205, 0.6);
+  padding: 8px 10px;
+}
+.pz-why-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.pz-why-face {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pz-why-name {
+  font-size: 12px;
+}
+.pz-why-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.pz-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pz-btns .btn {
+  font-size: 12.5px;
+  padding: 8px 12px;
+}

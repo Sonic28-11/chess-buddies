@@ -4,6 +4,7 @@ import { t, errText, applyLang, setLang, readLang, getLang, minutes, minutesEach
 import { explainMove } from '/teach.js';
 import { AREAS, lessonsFor, lessonText } from '/lessons.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
+import { trainerCard } from '/trainer.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -109,6 +110,8 @@ function renderLearn() {
   if (!body) return;
   const lang = getLang();
   const frag = document.createDocumentFragment();
+  const pz = trainerCard();
+  frag.appendChild(pz);
   for (const area of AREAS) {
     const box = document.createElement('div');
     box.className = 'learn-area';
