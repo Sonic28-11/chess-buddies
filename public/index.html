@@ -24,6 +24,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="نادي الشطرنج" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/duo.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>" />
   </head>
   <body>
@@ -167,11 +168,7 @@
 
           <!-- ---------------------------------------------------------- learn -->
           <section class="tab-panel" data-panel="learn" hidden>
-            <div class="card">
-              <h2 class="card-title" data-i18n="learn.title">learn chess</h2>
-              <p class="card-sub" data-i18n="learn.intro">From your first move to finishing a game: short lessons, one idea each.</p>
-              <button id="learnBtn" class="btn wide" type="button" data-i18n="learn.open">learn chess</button>
-            </div>
+            <div id="duoPath" class="duo-path"></div>
           </section>
 
           <!-- -------------------------------------------------------- friends -->
@@ -220,15 +217,8 @@
         <p class="foot" data-i18n="foot">no ads. your name and password are all it takes.</p>
       </section>
 
-      <!-- --------------------------------------------------------- learn -->
-      <section id="learn" class="learn" hidden>
-        <div class="learn-head">
-          <h2 data-i18n="learn.title">learn chess</h2>
-          <button id="learnClose" class="ghost" type="button" data-i18n="learn.close">close</button>
-        </div>
-        <p class="learn-intro" data-i18n="learn.intro">From your first move to finishing a game: short lessons, one idea each.</p>
-        <div id="learnBody" class="learn-body"></div>
-      </section>
+      <!-- ------------------------------------------------------- lesson -->
+      <div id="lessonRoot" hidden></div>
 
       <!-- ---------------------------------------------------------- room -->
       <section id="room" class="screen">
