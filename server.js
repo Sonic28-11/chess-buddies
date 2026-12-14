@@ -720,7 +720,10 @@ function scheduleTeacherComment(room, { fenBefore, mv }) {
   (async () => {
     try {
       const humanSign = mv.color === 'w' ? 1 : -1;
-      const best = await askEngine(fenBefore, TEACH_MS, null);
+      // The first search after the engine starts can come back empty; ask once
+      // more, longer, so the teacher names the better move instead of hedging.
+      let best = await askEngine(fenBefore, TEACH_MS, null);
+      if (!best || !best.result) best = await askEngine(fenBefore, 1400, null);
       const bestMove = best && best.result ? best.result : null;
       let afterScore = null;
       let mateAgainst = false;
