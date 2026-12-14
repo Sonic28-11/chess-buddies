@@ -39,6 +39,10 @@ const S = {
     const stored = raw === null || raw === '' ? NaN : Number(raw);
     return INCS.includes(stored) ? stored : 0;
   })(),
+  eslamLevel: (() => {
+    const raw = localStorage.getItem('cb.eslamLevel');
+    return raw === 'easy' || raw === 'medium' || raw === 'strong' ? raw : 'medium';
+  })(),
   ws: null,
   wsOk: false,
   polling: false,
@@ -97,6 +101,7 @@ function toast(text, ms = 2200) {
 function repaint() {
   applyLang();
   paintTime();
+  paintEslamLevel();
   paintTheme();
   renderLearn();
   if (S.room) render();
@@ -210,6 +215,18 @@ async function boot() {
   if (resumeBtn) resumeBtn.addEventListener('click', resumeGame);
   const teacherBtn = $('#teacherBtn');
   if (teacherBtn) teacherBtn.addEventListener('click', () => playTeacher().catch((err) => toast(err.message)));
+  const eslamSeg = $('#eslamSeg');
+  if (eslamSeg) {
+    eslamSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-eslam]');
+      if (!btn) return;
+      S.eslamLevel = btn.dataset.eslam;
+      localStorage.setItem('cb.eslamLevel', S.eslamLevel);
+      paintEslamLevel();
+    });
+  }
+  const eslamBtn = $('#eslamBtn');
+  if (eslamBtn) eslamBtn.addEventListener('click', () => guard(() => playEslam()));
   const learnClose = $('#learnClose');
   if (learnClose) learnClose.addEventListener('click', () => closeLearn());
   const coachToggle = $('#coachToggle');
@@ -264,6 +281,7 @@ async function boot() {
     });
   }
   paintTime();
+  paintEslamLevel();
   paintTheme();
   for (const box of ['#themeSeg', '#themeDots']) {
     const el = $(box);
@@ -408,6 +426,12 @@ function paintTime() {
       const n = Number(btn.dataset.time);
       btn.textContent = n === 0 ? t('time.none') : minutes(n);
     }
+  }
+}
+
+function paintEslamLevel() {
+  for (const btn of document.querySelectorAll('#eslamSeg .seg-btn[data-eslam]')) {
+    btn.classList.toggle('active', btn.dataset.eslam === S.eslamLevel);
   }
 }
 
@@ -818,6 +842,17 @@ async function playBot(level) {
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
   toast(t('toast.bot', { level: t(`bot.${level}`) }));
+}
+
+// Eslam as the opponent: the level picked above the button, no clock, and he
+// talks through the whole game from the strip over the board.
+async function playEslam() {
+  await ensureSignedIn();
+  const level = S.eslamLevel;
+  const data = await api('POST', '/api/bot', { eslam: true, level, color: S.color });
+  const st = await api('GET', `/api/rooms/${data.code}`);
+  enterRoom(data.code, st);
+  toast(t('toast.eslam', { level: t(`bot.${level}`) }));
 }
 
 async function setCoachMode(on) {
@@ -1754,6 +1789,10 @@ function jokeFor(grade, san, name) {
 function teacherText(m, who) {
   if (!m || !m.kind) return '';
   if (m.kind === 'hello') return t('teacher.hello');
+  // Against Eslam he is a player: he opens the game, then says what he is
+  // playing as well as what he thinks of your moves.
+  if (m.kind === 'sitting') return t('eslam.hello', { level: t(`bot.${m.level || 'medium'}`) });
+  if (m.kind === 'mine') return `${t('eslam.played', { san: m.san })} ${t(`teacher.why.${m.reason || 'general'}`)}`;
   const why = t(`teacher.why.${m.reason || 'general'}`);
   const best = m.best || null;
   const name = who || '';
@@ -1777,6 +1816,12 @@ function renderTeacher(r) {
   if (!on) return;
   const face = $('#teacherFace');
   if (face && face.getAttribute('src') !== TEACHER_AVATAR) face.setAttribute('src', TEACHER_AVATAR);
+  const nameEl = strip.querySelector('.teacher-name');
+  if (nameEl) {
+    nameEl.textContent = r && r.eslam
+      ? `${t('teacher.name')} · ${t(`bot.${r.eslam.level || 'medium'}`)}`
+      : t('teacher.name');
+  }
   const said = [...(r.chat || [])].reverse().find((m) => m.teacher);
   const line = $('#teacherLine');
   const mine = r.you && r.you.name ? r.you.name : '';

@@ -8,7 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
-import { commentFor } from './lib/teacher.js';
+import { commentFor, reasonFor } from './lib/teacher.js';
 import { createStore } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -652,6 +652,7 @@ function roomState(room, session) {
     },
     teacher: room.teacher || null,
     coach: !!room.coach,
+    eslam: room.eslam || null,
     draw: room.draw || { w: false, b: false },
     review: room.teacher || room.coach ? room.review || [] : [],
     grades: room.teacher || room.coach ? room.grades || null : null,
@@ -798,23 +799,48 @@ function scheduleBotMove(room) {
   botThinking.add(room.code);
   const timer = setTimeout(async () => {
     try {
-      if (room.status !== 'playing' || room.chess.turn() !== seat) return;
-      const out = await askEngine(room.chess.fen(), cfg.ms, cfg.skill);
-      if (!out || !out.result) return;
-      if (room.status !== 'playing' || room.chess.turn() !== seat) return;
-      let mv = null;
-      try {
-        mv = room.chess.move({
-          from: out.result.from,
-          to: out.result.to,
-          promotion: out.result.promotion || undefined,
-        });
-      } catch {
-        mv = null;
+      // Two tries: on a busy host the engine may be answering the coach at the
+      // moment the bot asks, and a lost answer would leave the game waiting on
+      // a bot that never moves.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (room.status !== 'playing' || room.chess.turn() !== seat) return;
+        const out = await askEngine(room.chess.fen(), cfg.ms, cfg.skill);
+        if (!out || !out.result) {
+          await new Promise((r) => setTimeout(r, 500));
+          continue;
+        }
+        if (room.status !== 'playing' || room.chess.turn() !== seat) return;
+        const fenBefore = room.chess.fen();
+        let mv = null;
+        try {
+          mv = room.chess.move({
+            from: out.result.from,
+            to: out.result.to,
+            promotion: out.result.promotion || undefined,
+          });
+        } catch {
+          mv = null;
+        }
+        if (!mv) return;
+        room.lastSeen[`bot:${room.players[seat].name}`] = Date.now();
+        applyMove(room, mv);
+        // When he is the opponent he is a player too: he says what he is
+        // playing and why, in the same voice the strip above the board uses.
+        if (room.eslam && room.status === 'playing') {
+          room.chat.push({
+            name: 'engineer-teacher',
+            nameKey: 'teacher.name',
+            teacher: true,
+            kind: 'mine',
+            san: mv.san,
+            reason: reasonFor(fenBefore, mv),
+            ts: Date.now(),
+          });
+          if (room.chat.length > 200) room.chat = room.chat.slice(-200);
+          broadcast(room);
+        }
+        return;
       }
-      if (!mv) return;
-      room.lastSeen[`bot:${room.players[seat].name}`] = Date.now();
-      applyMove(room, mv);
     } catch (err) {
       console.error('bot move failed', err.message);
     } finally {
@@ -1440,7 +1466,11 @@ async function handleApi(req, res, url) {
     const bot = botAccount(level);
     const asked = ['w', 'b', 'random'].includes(body.color) ? body.color : 'w';
     const myColor = asked === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : asked;
-    const timeControl = parseTimeControl(body);
+    // Eslam himself can sit down as the opponent. He plays the level picked
+    // before the game, he says what he is playing as well as what he thinks of
+    // your moves, and the game has no clock: take all the time you want.
+    const vsEslam = !!body.eslam;
+    const timeControl = vsEslam ? { minutes: 0, ms: 0, inc: 0 } : parseTimeControl(body);
     const code = makeCode();
     const room = newRoomObject({
       code,
@@ -1451,21 +1481,26 @@ async function handleApi(req, res, url) {
       status: 'playing',
       result: null,
       rematch: { w: false, b: false },
-      chat: [{ system: true, key: 'chat.botSits', vars: { name: bot.name, level: bot.label || 'easy' }, text: `${bot.name} sits down. Good luck.`, ts: Date.now() }],
+      chat: vsEslam
+        ? [{ name: 'engineer-teacher', nameKey: 'teacher.name', teacher: true, kind: 'sitting', level, ts: Date.now() }]
+        : [{ system: true, key: 'chat.botSits', vars: { name: bot.name, level: bot.label || 'easy' }, text: `${bot.name} sits down. Good luck.`, ts: Date.now() }],
       timeControl,
     });
     room.players[myColor] = { id: session.id, name: session.name };
-    room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: level };
+    room.players[other(myColor)] = vsEslam
+      ? { id: `bot:${bot.name}`, name: bot.name, bot: level, nameKey: 'teacher.name' }
+      : { id: `bot:${bot.name}`, name: bot.name, bot: level };
     // Eslam stands beside the board in every game against the computer too,
     // but this is not the lesson: no end-of-game report, just his voice.
     room.coach = true;
     room.coachSeat = myColor;
+    if (vsEslam) room.eslam = { level };
     rememberRoom(session, code);
     rooms.set(code, room);
     clockStart(room);
     broadcast(room);
     scheduleBotMove(room);
-    return json(res, 200, { code, color: myColor, level, bot: bot.name });
+    return json(res, 200, { code, color: myColor, level, bot: bot.name, eslam: vsEslam });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/teacher') {
@@ -1641,6 +1676,9 @@ async function handleApi(req, res, url) {
       room.result = null;
       room.rematch = { w: false, b: false };
       if (room.teacher) room.teacher = { seat: room.teacher.human, human: room.teacher.seat };
+      // Colours swap, so the seat Eslam coaches has to swap with them or he
+      // would start grading the bot's moves instead of the player's.
+      if (room.coachSeat) room.coachSeat = other(room.coachSeat);
       clockReset(room);
       clockStart(room);
       room.chat.push({ system: true, key: 'chat.rematch', text: 'Rematch. Colours swapped.', ts: Date.now() });

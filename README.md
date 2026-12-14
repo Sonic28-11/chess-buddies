@@ -158,7 +158,9 @@ The moves come from Stockfish, the same engine the serious chess sites use,
 compiled to WebAssembly and vendored under `lib/stockfish/` so the app still
 installs nothing and builds nothing. It runs in a worker thread on the server,
 never in a browser, and it thinks for about 1.4 seconds per suggestion, which is
-depth 13-18 on the free host and far past any club player.
+depth 13-18 on the free host and far past any club player. Requests are queued
+one at a time (`lib/engine.js`), so a bot looking at its reply while the coach
+grades a move cannot swallow either search.
 
 How it feels on your device:
 
@@ -300,6 +302,13 @@ Any signed-in account can play without a code or a friend request:
   (`Skill Level` 2, 8 or 15) and given a shorter think. Bots are real accounts
   marked `isBot`, so the board, the clocks and the rules need to know nothing
   about them; they never appear in a people search and nobody can sign up as one.
+- **Play Eslam** (`POST /api/bot` with `eslam: true`) puts Eslam himself in the
+  other chair. The level is picked before the game starts (easy, medium or
+  strong), there is no clock whatever the request asks for, and he talks through
+  the whole game: what he is playing and why, and what he thinks of every move
+  you make. His seat is the same account the lesson uses, so the board shows his
+  face, and a finished game lands in the archive as a game against him with his
+  notes on it. A rematch swaps colours and he keeps coaching your seat.
 - **Study coach** is a per-account switch (`POST /api/coach`) that gives any
   account the same coach machinery for itself, at `STUDY_MS` (900ms) instead of
   the owner's `COACH_MS` (3s, roughly 18-20 plies). The owner keeps the deep
@@ -370,6 +379,8 @@ test/black-test.mjs    owner plays black: the coach follows his colour, not whit
 test/social-test.mjs   accounts, friends, challenges, and all of it across a restart
 test/db-test.mjs       the database path: accounts come back with the local files deleted
 test/friends-test.mjs  two browsers: add a friend, challenge, land on the same board
+test/coach-test.mjs    Eslam beside the board in bot games: he grades the move you played
+test/eslam-test.mjs    Eslam as the opponent: level up front, no clock, he plays and talks
 ```
 
 `npm test` runs all of them. The browser suites need puppeteer-core and a local
