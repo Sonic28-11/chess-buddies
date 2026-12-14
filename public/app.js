@@ -475,74 +475,8 @@ function openTab(name) {
   for (const panel of document.querySelectorAll('.tab-panel')) {
     panel.hidden = panel.dataset.panel !== tab;
   }
-  if (tab === 'archive') {
-    wireImport();
-    renderArchive();
-  }
+  if (tab === 'archive') renderArchive();
   window.scrollTo(0, 0);
-}
-
-// Bringing a game in from lichess or chess.com. Eslam reviews it in the
-// background, so the row appears at once and fills in when he is done.
-function wireImport() {
-  const box = $('#importSide');
-  if (box && !box.dataset.wired) {
-    box.dataset.wired = '1';
-    box.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-color]');
-      if (!btn) return;
-      for (const b of box.querySelectorAll('[data-color]')) b.classList.toggle('active', b === btn);
-    });
-  }
-  const btn = $('#importBtn');
-  if (!btn || btn.dataset.wired) return;
-  btn.dataset.wired = '1';
-  btn.addEventListener('click', async () => {
-    const input = $('#importInput');
-    const hint = $('#importHint');
-    const text = (input.value || '').trim();
-    if (!text) {
-      hint.textContent = t('arc.importEmpty');
-      return;
-    }
-    const active = document.querySelector('#importSide .seg-btn.active');
-    const color = active ? active.dataset.color : 'w';
-    btn.disabled = true;
-    hint.textContent = t('arc.importing');
-    try {
-      await api('POST', '/api/import', { text, color });
-      input.value = '';
-      hint.textContent = t('arc.imported');
-      await renderArchive();
-      watchImport();
-    } catch (err) {
-      hint.textContent = err.message;
-    } finally {
-      btn.disabled = false;
-    }
-  });
-}
-
-// while Eslam is still reading the game, look again now and then
-let importWatch = null;
-function watchImport() {
-  if (importWatch) clearInterval(importWatch);
-  let tries = 0;
-  importWatch = setInterval(async () => {
-    tries += 1;
-    try {
-      const data = await api('GET', '/api/games');
-      const pending = (data.games || []).some((g) => g.pending);
-      await renderArchive();
-      if (!pending || tries > 20) {
-        clearInterval(importWatch);
-        importWatch = null;
-      }
-    } catch {
-      clearInterval(importWatch);
-      importWatch = null;
-    }
-  }, 3000);
 }
 
 /** Every finished game this account played, newest first. */
@@ -582,7 +516,7 @@ async function renderArchive() {
     const meta = document.createElement('span');
     meta.className = 'arc-meta';
     const when = new Date(g.ts).toLocaleDateString(getLang() === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' });
-    const notesBit = g.pending ? ' · ' + t('arc.reviewing') : g.teacher ? ' · ' + t('arc.hasNotes') : '';
+    const notesBit = g.teacher ? ' · ' + t('arc.hasNotes') : '';
     meta.textContent = `${when} · ${t('arc.moves', { n: g.moves })}${notesBit}`;
     row.append(badge, main, meta);
     row.addEventListener('click', async () => {

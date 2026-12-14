@@ -84,7 +84,6 @@ export function openReplay(game) {
   let ply = 0;
 
   const notes = (game.teacher && game.teacher.review) || [];
-  const pending = !!(game.teacher && game.teacher.pending);
 
   function paint() {
     const view = new Chess(positions[ply]);
@@ -109,12 +108,7 @@ export function openReplay(game) {
       movesEl.appendChild(mv);
     });
     notesEl.replaceChildren();
-    if (pending) {
-      const p = document.createElement('p');
-      p.className = 'rp-empty';
-      p.textContent = t('arc.reviewing');
-      notesEl.appendChild(p);
-    } else if (!notes.length) {
+    if (!notes.length) {
       const p = document.createElement('p');
       p.className = 'rp-empty';
       p.textContent = t('arc.noNotes');
