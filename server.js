@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
 import { commentFor, reasonFor } from './lib/teacher.js';
+import { factsFor } from './public/coach.js';
 import { createStore } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -840,6 +841,7 @@ function scheduleBotMove(room) {
             kind: 'mine',
             san: mv.san,
             reason: reasonFor(fenBefore, mv),
+            facts: factsFor(Chess, fenBefore, mv),
             ts: Date.now(),
           });
           if (room.chat.length > 200) room.chat = room.chat.slice(-200);
@@ -898,6 +900,7 @@ function scheduleTeacherComment(room, { fenBefore, mv }) {
       const comment = commentFor({
         fenBefore,
         playedSan: mv.san,
+        played: { from: mv.from, to: mv.to, promotion: mv.promotion || null },
         best: bestMove,
         afterScore,
         humanSign,
