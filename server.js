@@ -217,6 +217,14 @@ function recordResult(room) {
   saveSoon();
 }
 
+/** The last room this account sat down in, so it can be offered back. */
+function rememberRoom(session, code) {
+  const account = accounts.get(session.account);
+  if (!account) return;
+  account.room = code;
+  saveSoon();
+}
+
 function socialState(account) {
   ensureSocial(account);
   pruneChallenges();
@@ -1103,6 +1111,28 @@ async function handleApi(req, res, url) {
     return json(res, 200, { ok: true });
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/resume') {
+    const account = accounts.get(session.account);
+    const room = account && account.room ? rooms.get(account.room) : null;
+    if (!room) return json(res, 200, { code: null });
+    const seat = room.players.w && room.players.w.id === session.id
+      ? 'w'
+      : room.players.b && room.players.b.id === session.id
+        ? 'b'
+        : null;
+    if (!seat || !['playing', 'waiting'].includes(room.status)) return json(res, 200, { code: null });
+    const foe = room.players[other(seat)];
+    return json(res, 200, {
+      code: room.code,
+      color: seat,
+      status: room.status,
+      moves: room.moves.length,
+      opponent: foe ? foe.name : null,
+      opponentKey: foe ? foe.nameKey || null : null,
+      teacher: !!room.teacher,
+    });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/me') {
     const account = accounts.get(session.account);
     return json(res, 200, { name: session.name, coach: coachFor(session), coachMode: coachKind(session) || false, isOwner: !!(account && account.isOwner) });
@@ -1351,6 +1381,7 @@ async function handleApi(req, res, url) {
     });
     room.players[myColor] = { id: session.id, name: session.name };
     room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: level };
+    rememberRoom(session, code);
     rooms.set(code, room);
     clockStart(room);
     broadcast(room);
@@ -1378,6 +1409,7 @@ async function handleApi(req, res, url) {
     });
     room.players[myColor] = { id: session.id, name: session.name };
     room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: 'teacher', nameKey: 'teacher.name' };
+    rememberRoom(session, code);
     room.teacher = { seat: other(myColor), human: myColor };
     rooms.set(code, room);
     clockStart(room);
@@ -1413,6 +1445,7 @@ async function handleApi(req, res, url) {
       timeControl,
     });
     room.players[chosen] = { id: session.id, name: session.name };
+    rememberRoom(session, code);
     rooms.set(code, room);
     broadcast(room);
     return json(res, 200, { code, color: chosen, timeControl: { minutes: timeControl.minutes, inc: timeControl.inc || 0 } });
@@ -1464,6 +1497,7 @@ async function handleApi(req, res, url) {
       else if (!room.players.b) mySeat = 'b';
       if (mySeat) {
         room.players[mySeat] = { id: session.id, name: session.name };
+        rememberRoom(session, room.code);
         if (room.status === 'waiting' && room.players.w && room.players.b) {
           room.status = 'playing';
           clockStart(room);

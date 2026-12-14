@@ -2370,3 +2370,32 @@ input::placeholder {
 .record-line[hidden] {
   display: none;
 }
+
+/* -------------------------------------------------------- waking the host */
+.waking {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 247, 239, 0.96);
+  z-index: 90;
+  padding: 24px;
+}
+.waking[hidden] {
+  display: none;
+}
+.waking-box {
+  max-width: 320px;
+  text-align: center;
+}
+.waking-face {
+  font-size: 54px;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+.waking-text {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  opacity: 0.8;
+}

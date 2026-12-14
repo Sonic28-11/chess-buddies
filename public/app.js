@@ -150,6 +150,7 @@ function closeLearn() {
 }
 
 function showScreen(which) {
+  if (which === 'home') checkResume();
   $('#home').classList.toggle('active', which === 'home');
   $('#room').classList.toggle('active', which === 'room');
   if (typeof renderChallengeBar === 'function') renderChallengeBar();
@@ -199,6 +200,10 @@ async function boot() {
   for (const b of document.querySelectorAll('#homeTabs .tab')) {
     b.addEventListener('click', () => openTab(b.dataset.tab));
   }
+  const retry = $('#wakingRetry');
+  if (retry) retry.addEventListener('click', () => location.reload());
+  const resumeBtn = $('#resumeBtn');
+  if (resumeBtn) resumeBtn.addEventListener('click', resumeGame);
   const teacherBtn = $('#teacherBtn');
   if (teacherBtn) teacherBtn.addEventListener('click', () => playTeacher().catch((err) => toast(err.message)));
   const learnClose = $('#learnClose');
@@ -347,7 +352,8 @@ async function boot() {
   bottom.addEventListener('pointerleave', cancelPress);
   bottom.addEventListener('pointercancel', cancelPress);
 
-  await loadMe();
+  const woke = await wakeUp();
+  if (!woke) await loadMe();
   paintAuth();
   if (S.me) {
     loadSocial();
@@ -515,6 +521,44 @@ function paintAuth() {
   }
 }
 
+// The free host sleeps when nobody plays. When the first call cannot reach it,
+// say so plainly and keep trying, instead of a blank screen.
+function showWaking(on) {
+  const box = $('#waking');
+  if (!box) return;
+  box.hidden = !on;
+  const text = $('#wakingText');
+  if (text) text.textContent = t('wake.text');
+}
+
+async function wakeUp(tries = 8) {
+  try {
+    S.me = await api('GET', '/api/me');
+    S.name = S.me.name;
+    localStorage.setItem('cb.name', S.me.name);
+    return true;
+  } catch (err) {
+    if (err.status) return false;
+  }
+  showWaking(true);
+  for (let i = 1; i < tries; i++) {
+    await new Promise((r) => setTimeout(r, 4000));
+    try {
+      S.me = await api('GET', '/api/me');
+      S.name = S.me.name;
+      localStorage.setItem('cb.name', S.me.name);
+      showWaking(false);
+      return true;
+    } catch (err) {
+      if (err.status) {
+        showWaking(false);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 async function loadMe() {
   try {
     S.me = await api('GET', '/api/me');
@@ -663,6 +707,43 @@ async function openMatched(code) {
   if (hint) hint.textContent = '';
   const st = await api('POST', `/api/rooms/${code}/join`, {});
   enterRoom(code, st);
+}
+
+/** The game this account last sat down in, if it is still alive. */
+async function checkResume() {
+  const card = $('#resumeCard');
+  if (!card) return;
+  if (!S.me) {
+    card.hidden = true;
+    return;
+  }
+  try {
+    const info = await api('GET', '/api/resume');
+    if (!info || !info.code) {
+      card.hidden = true;
+      S.resume = null;
+      return;
+    }
+    S.resume = info;
+    const foe = info.opponentKey ? t(info.opponentKey) : info.opponent || '—';
+    $('#resumeLine').textContent = info.status === 'waiting'
+      ? t('resume.waiting', { name: foe, code: info.code })
+      : t('resume.line', { name: foe, n: info.moves });
+    card.hidden = false;
+  } catch {
+    card.hidden = true;
+  }
+}
+
+async function resumeGame() {
+  if (!S.resume || !S.resume.code) return;
+  try {
+    const st = await api('GET', `/api/rooms/${S.resume.code}`);
+    enterRoom(S.resume.code, st);
+  } catch (err) {
+    toast(err.message);
+    checkResume();
+  }
 }
 
 async function playTeacher() {

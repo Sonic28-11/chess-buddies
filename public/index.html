@@ -19,6 +19,10 @@
         document.documentElement.dataset.theme = 'marble';
       }
     </script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="نادي الشطرنج" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>" />
   </head>
@@ -107,6 +111,12 @@
 
               <p class="hint" id="homeHint"></p>
               <div class="record-line" id="recordLine" hidden></div>
+            </div>
+
+            <div class="card" id="resumeCard" hidden>
+              <h2 class="card-title" data-i18n="resume.title">your game is still going</h2>
+              <p class="card-sub" id="resumeLine"></p>
+              <button id="resumeBtn" class="btn primary wide" type="button" data-i18n="resume.btn">back to the board</button>
             </div>
 
             <div class="card">
@@ -307,6 +317,14 @@
         <button id="chAccept" class="btn tiny" type="button" data-i18n="ch.play">play</button>
         <button id="chDecline" class="ghost ch-no" type="button" data-i18n="ch.notNow">not now</button>
       </span>
+    </div>
+
+    <div id="waking" class="waking" hidden>
+      <div class="waking-box">
+        <div class="waking-face">♞</div>
+        <p class="waking-text" id="wakingText"></p>
+        <button id="wakingRetry" class="btn primary" type="button" data-i18n="wake.retry">try again</button>
+      </div>
     </div>
 
     <div id="toast" class="toast" hidden></div>
