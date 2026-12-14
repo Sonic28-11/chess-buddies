@@ -13,7 +13,8 @@ const INCS = [0, 2, 5];
 const THEMES = ['walnut', 'club', 'marble'];
 const THEME_LABEL = { walnut: 'walnut and ivory', club: "gentlemen's club", marble: 'marble and gold' };
 const THEME_CHROME = { walnut: '#241a12', club: '#0a1712', marble: '#f6f3ec' };
-const PALETTES = ['', 'royal', 'emerald', 'day'];
+const PALETTES = ['day', 'royal', 'emerald', 'dark'];
+const DEFAULT_PALETTE = 'day';
 
 const S = {
   me: null,
@@ -429,22 +430,21 @@ function applyTheme(next, announce) {
   if (announce) toast(t(`theme.${theme}`));
 }
 
-// The lesson room's colours. Empty means the room as it shipped; the other
-// three are on trial until he picks one.
+// The lesson room's colours. Daylight is what he picked, so it is what he gets
+// unless he says otherwise; 'dark' is the room as it first shipped.
 function paintPalette() {
-  let choice = localStorage.getItem('cb.duoPalette') || '';
+  let choice = localStorage.getItem('cb.duoPalette') || DEFAULT_PALETTE;
   const fromUrl = new URLSearchParams(location.search).get('palette');
   if (fromUrl !== null) {
-    choice = PALETTES.includes(fromUrl) ? fromUrl : '';
-    if (choice) localStorage.setItem('cb.duoPalette', choice);
-    else localStorage.removeItem('cb.duoPalette');
+    choice = PALETTES.includes(fromUrl) ? fromUrl : DEFAULT_PALETTE;
+    localStorage.setItem('cb.duoPalette', choice);
     const clean = new URL(location.href);
     clean.searchParams.delete('palette');
     history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
   }
-  if (!PALETTES.includes(choice)) choice = '';
-  if (choice) document.documentElement.dataset.duoPalette = choice;
-  else delete document.documentElement.dataset.duoPalette;
+  if (!PALETTES.includes(choice)) choice = DEFAULT_PALETTE;
+  if (choice === 'dark') delete document.documentElement.dataset.duoPalette;
+  else document.documentElement.dataset.duoPalette = choice;
   for (const b of document.querySelectorAll('#paletteSeg .seg-btn')) {
     b.classList.toggle('active', (b.dataset.palette || '') === choice);
   }
