@@ -721,7 +721,7 @@ function matchPair(a, b) {
     status: 'playing',
     result: null,
     rematch: { w: false, b: false },
-    chat: [{ system: true, text: 'Random match. Say hello.', ts: Date.now() }],
+    chat: [{ system: true, key: 'chat.random', text: 'Random match. Say hello.', ts: Date.now() }],
     timeControl: { minutes: 10, ms: 10 * 60 * 1000 },
   });
   const aIsWhite = crypto.randomInt(2) === 0;
@@ -1098,7 +1098,7 @@ async function handleApi(req, res, url) {
       status: 'playing',
       result: null,
       rematch: { w: false, b: false },
-      chat: [{ system: true, text: `${them.name} challenged ${me.name}.`, ts: Date.now() }],
+      chat: [{ system: true, key: 'chat.challenged', vars: { a: them.name, b: me.name }, text: `${them.name} challenged ${me.name}.`, ts: Date.now() }],
       timeControl,
     });
     room.players[chosen] = { id: c.fromSession || null, name: them.name };
@@ -1187,7 +1187,7 @@ async function handleApi(req, res, url) {
       status: 'playing',
       result: null,
       rematch: { w: false, b: false },
-      chat: [{ system: true, text: `${bot.name} sits down. Good luck.`, ts: Date.now() }],
+      chat: [{ system: true, key: 'chat.botSits', vars: { name: bot.name, level: bot.label || 'easy' }, text: `${bot.name} sits down. Good luck.`, ts: Date.now() }],
       timeControl,
     });
     room.players[myColor] = { id: session.id, name: session.name };
@@ -1335,7 +1335,7 @@ async function handleApi(req, res, url) {
       room.rematch = { w: false, b: false };
       clockReset(room);
       clockStart(room);
-      room.chat.push({ system: true, text: 'Rematch. Colours swapped.', ts: Date.now() });
+      room.chat.push({ system: true, key: 'chat.rematch', text: 'Rematch. Colours swapped.', ts: Date.now() });
       scheduleBotMove(room);
     }
     broadcast(room);

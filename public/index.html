@@ -80,7 +80,7 @@
 
           <div class="time-pick">
             <span class="seat-label" data-i18n="time.label">Time per side</span>
-            <div class="seg wrap" id="timeSeg" role="group" aria-label="Time per side">
+            <div class="seg wrap" id="timeSeg" role="group" aria-label="Time per side" data-i18n-aria="time.label">
               <button type="button" class="seg-btn" data-time="1">1 min</button>
               <button type="button" class="seg-btn" data-time="3">3 min</button>
               <button type="button" class="seg-btn" data-time="5">5 min</button>
@@ -107,7 +107,7 @@
             <button id="randomBtn" class="btn wide" type="button" data-i18n="open.random">find me an opponent</button>
             <div class="bot-row">
               <span class="theme-label" data-i18n="open.bot">bot</span>
-              <div class="seg" id="botSeg" role="group" aria-label="Bot strength">
+              <div class="seg" id="botSeg" role="group" aria-label="Bot strength" data-i18n-aria="open.botAria">
                 <button type="button" class="seg-btn" data-bot="easy" data-i18n="bot.easy">easy</button>
                 <button type="button" class="seg-btn" data-bot="medium" data-i18n="bot.medium">medium</button>
                 <button type="button" class="seg-btn" data-bot="strong" data-i18n="bot.strong">strong</button>
@@ -117,6 +117,7 @@
               <input type="checkbox" id="coachToggle" />
               <span data-i18n="open.coach">study coach: a hint on your turn</span>
             </label>
+            <button id="learnBtn" class="btn wide" type="button" data-i18n="learn.open">learn chess</button>
             <p class="hint" id="queueHint"></p>
           </div>
 
@@ -125,7 +126,7 @@
 
         <div class="theme-row">
           <span class="theme-label" data-i18n="look.label">Look</span>
-          <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Table style">
+          <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Table style" data-i18n-aria="look.label">
             <button type="button" class="seg-btn theme-btn" data-theme="walnut"><i class="sw sw-walnut"></i><span data-i18n="theme.walnut">walnut</span></button>
             <button type="button" class="seg-btn theme-btn" data-theme="club"><i class="sw sw-club"></i><span data-i18n="theme.club">club</span></button>
             <button type="button" class="seg-btn theme-btn" data-theme="marble"><i class="sw sw-marble"></i><span data-i18n="theme.marble">marble</span></button>
@@ -133,6 +134,16 @@
         </div>
 
         <p class="foot" data-i18n="foot">no ads. your name and password are all it takes.</p>
+      </section>
+
+      <!-- --------------------------------------------------------- learn -->
+      <section id="learn" class="learn" hidden>
+        <div class="learn-head">
+          <h2 data-i18n="learn.title">learn chess</h2>
+          <button id="learnClose" class="ghost" type="button" data-i18n="learn.close">close</button>
+        </div>
+        <p class="learn-intro" data-i18n="learn.intro">From your first move to finishing a game: short lessons, one idea each.</p>
+        <div id="learnBody" class="learn-body"></div>
       </section>
 
       <!-- ---------------------------------------------------------- room -->
@@ -146,12 +157,12 @@
             <button id="leaveBtn" class="ghost" title="back to the home screen" data-i18n="room.leave" data-i18n-title="room.leaveTitle">leave</button>
           </div>
           <div class="topbar-right">
-            <div class="theme-dots" id="themeDots" role="group" aria-label="Table style">
-              <button type="button" class="theme-dot" data-theme="walnut" title="walnut and ivory" aria-label="walnut and ivory"><i class="sw sw-walnut"></i></button>
-              <button type="button" class="theme-dot" data-theme="club" title="gentlemen's club" aria-label="gentlemen's club"><i class="sw sw-club"></i></button>
-              <button type="button" class="theme-dot" data-theme="marble" title="marble and gold" aria-label="marble and gold"><i class="sw sw-marble"></i></button>
+            <div class="theme-dots" id="themeDots" role="group" aria-label="Table style" data-i18n-aria="look.label">
+              <button type="button" class="theme-dot" data-theme="walnut" title="walnut and ivory" aria-label="walnut and ivory" data-i18n-title="theme.walnutTitle" data-i18n-aria="theme.walnutTitle"><i class="sw sw-walnut"></i></button>
+              <button type="button" class="theme-dot" data-theme="club" title="gentlemen's club" aria-label="gentlemen's club" data-i18n-title="theme.clubTitle" data-i18n-aria="theme.clubTitle"><i class="sw sw-club"></i></button>
+              <button type="button" class="theme-dot" data-theme="marble" title="marble and gold" aria-label="marble and gold" data-i18n-title="theme.marbleTitle" data-i18n-aria="theme.marbleTitle"><i class="sw sw-marble"></i></button>
             </div>
-            <div id="statusLabel" class="status">connecting…</div>
+            <div id="statusLabel" class="status" data-i18n="status.connecting">connecting…</div>
           </div>
         </header>
 
@@ -185,6 +196,7 @@
             </div>
 
             <div id="coachTip" class="coach-tip" hidden></div>
+            <div id="coachWhy" class="coach-why" dir="auto" hidden></div>
           </div>
 
           <aside class="side">
@@ -215,7 +227,7 @@
 
     <div id="promo" class="promo" hidden>
       <div class="promo-box">
-        <p>promote to</p>
+        <p data-i18n="promo.title">promote to</p>
         <div class="promo-row" id="promoRow"></div>
       </div>
     </div>
@@ -223,8 +235,8 @@
     <div id="challengeBar" class="challenge-bar" hidden>
       <span class="ch-text" id="chText">—</span>
       <span class="ch-actions">
-        <button id="chAccept" class="btn tiny" type="button">play</button>
-        <button id="chDecline" class="ghost ch-no" type="button">not now</button>
+        <button id="chAccept" class="btn tiny" type="button" data-i18n="ch.play">play</button>
+        <button id="chDecline" class="ghost ch-no" type="button" data-i18n="ch.notNow">not now</button>
       </span>
     </div>
 

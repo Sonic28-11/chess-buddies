@@ -1,6 +1,8 @@
 import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine, pickQueenLine } from '/lines.js';
-import { t, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
+import { t, errText, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
+import { explainMove } from '/teach.js';
+import { AREAS, lessonsFor, lessonText } from '/lessons.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -65,7 +67,7 @@ async function api(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || res.statusText || 'request failed');
+    const err = new Error(errText(data.error || res.statusText || 'request failed'));
     err.status = res.status;
     err.data = data;
     throw err;
@@ -88,7 +90,57 @@ function repaint() {
   applyLang();
   paintTime();
   paintTheme();
+  renderLearn();
   if (S.room) render();
+}
+
+/* ------------------------------------------------------------------ learn */
+
+// The lessons are content, not a screen of their own: one card per idea, in the
+// language the site is set to.
+function renderLearn() {
+  const body = $('#learnBody');
+  if (!body) return;
+  const lang = getLang();
+  const frag = document.createDocumentFragment();
+  for (const area of AREAS) {
+    const box = document.createElement('div');
+    box.className = 'learn-area';
+    const head = document.createElement('div');
+    head.className = 'learn-area-head';
+    head.textContent = area.title[lang] || area.title.en;
+    box.appendChild(head);
+    for (const lesson of lessonsFor(area.id)) {
+      const text = lessonText(lesson, lang);
+      const card = document.createElement('article');
+      card.className = 'learn-card';
+      const h = document.createElement('h3');
+      h.textContent = text.title;
+      const p = document.createElement('p');
+      p.textContent = text.body;
+      const tip = document.createElement('p');
+      tip.className = 'learn-tip';
+      tip.textContent = text.tip;
+      card.append(h, p, tip);
+      box.appendChild(card);
+    }
+    frag.appendChild(box);
+  }
+  body.replaceChildren(frag);
+  body.dir = lang === 'ar' ? 'rtl' : 'ltr';
+}
+
+function openLearn() {
+  renderLearn();
+  const sheet = $('#learn');
+  if (!sheet) return;
+  sheet.hidden = false;
+  sheet.scrollTop = 0;
+}
+
+function closeLearn() {
+  const sheet = $('#learn');
+  if (sheet) sheet.hidden = true;
 }
 
 function showScreen(which) {
@@ -136,6 +188,10 @@ async function boot() {
       guard(() => playBot(btn.dataset.bot));
     });
   }
+  const learnBtn = $('#learnBtn');
+  if (learnBtn) learnBtn.addEventListener('click', () => openLearn());
+  const learnClose = $('#learnClose');
+  if (learnClose) learnClose.addEventListener('click', () => closeLearn());
   const coachToggle = $('#coachToggle');
   if (coachToggle) {
     coachToggle.addEventListener('change', () => guard(() => setCoachMode(coachToggle.checked)));
@@ -614,7 +670,7 @@ function paintSocial() {
     drop.type = 'button';
     drop.className = 'ghost fdrop';
     drop.dataset.unfriend = f.name;
-    drop.title = 'remove friend';
+    drop.title = t('friends.remove');
     drop.textContent = '×';
     row.append(name, play, drop);
     rows.push(row);
@@ -669,7 +725,7 @@ function paintSocial() {
     row.className = 'sent-row';
     const text = document.createElement('span');
     text.className = 'sent-text';
-    text.textContent = `challenge sent to ${c.to} · ${timeWords(c.time)}`;
+    text.textContent = t('toast.challengeSent', { name: c.to, time: timeWords(c.time) });
     const no = document.createElement('button');
     no.type = 'button';
     no.className = 'ghost';
@@ -941,7 +997,7 @@ function noteQueen(r) {
     const loser = (r.players[other] && r.players[other].name) || colorName(other);
     // Both browsers pick the same line, so the table laughs at the same joke.
     const seed = [...`${r.code}:${i}`].reduce((a, c) => a + c.charCodeAt(0), 0);
-    showQueen(pickQueenLine(taker, loser, seed));
+    showQueen(pickQueenLine(taker, loser, seed, getLang()));
     break;
   }
 }
@@ -1146,7 +1202,7 @@ function renderStatus(r) {
   }
   const res = r.result || {};
   if (r.status === 'resigned') {
-    el.textContent = res.winner === r.you.color ? 'they resigned — you win' : 'resigned';
+    el.textContent = res.winner === r.you.color ? t('status.youWinResign') : t('status.resigned');
   } else if (r.status === 'timeout') {
     el.textContent = t('status.timeout', { who: colorName(res.flag || (res.winner === 'w' ? 'b' : 'w')) });
   } else if (res.winner) {
@@ -1346,6 +1402,7 @@ function renderBoard() {
   }
 
   const tip = $('#coachTip');
+  const why = $('#coachWhy');
   if (hint && S.coach) {
     const score = hint.score;
     let suffix = '';
@@ -1353,9 +1410,19 @@ function renderBoard() {
     else if (typeof score === 'number') suffix = ` · ${score > 0 ? '+' : ''}${(score / 100).toFixed(1)}`;
     tip.textContent = `✦ ${hint.san}${suffix}`;
     tip.hidden = false;
+    if (why) {
+      const line = explainMove(r.fen, hint, getLang());
+      why.textContent = line;
+      why.hidden = !line;
+      why.dir = getLang() === 'ar' ? 'rtl' : 'ltr';
+    }
   } else {
     tip.textContent = '';
     tip.hidden = true;
+    if (why) {
+      why.textContent = '';
+      why.hidden = true;
+    }
   }
 }
 
@@ -1418,7 +1485,8 @@ function renderChat(r) {
     if (m.system) {
       const d = document.createElement('div');
       d.className = 'sys';
-      d.textContent = m.text;
+      const vars = m.vars && m.vars.level ? { ...m.vars, name: t('toast.bot', { level: t(`bot.${m.vars.level}`) }) } : m.vars;
+      d.textContent = m.key ? t(m.key, vars) : m.text;
       el.appendChild(d);
       continue;
     }
@@ -1465,10 +1533,10 @@ function cheerKind(r) {
 
 function cheerFor(r) {
   const kind = cheerKind(r);
-  const key = `${r.code}:${r.moves.length}:${r.status}:${kind}`;
+  const key = `${r.code}:${r.moves.length}:${r.status}:${kind}:${getLang()}`;
   if (S.cheerKey !== key) {
     S.cheerKey = key;
-    S.cheer = pickLine(kind);
+    S.cheer = pickLine(kind, getLang());
   }
   return S.cheer;
 }
@@ -1516,7 +1584,7 @@ function renderOverlay(r) {
   el.innerHTML = `<div class="overlay-inner">
     <div class="big">${title}</div>
     <div class="verdict">${sub}</div>
-    <p class="cheer" dir="rtl">${cheer}</p>
+    <p class="cheer" dir="${getLang() === 'ar' ? 'rtl' : 'ltr'}">${cheer}</p>
     <div class="overlay-actions">
       ${
         seated

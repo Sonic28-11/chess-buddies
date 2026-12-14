@@ -155,6 +155,11 @@ async function main() {
   }));
   ok(tip.hint && tip.hint.from && tip.hint.depth >= 8, 'the study coach suggests a real move', tip.hint);
   ok(tip.hidden === false && tip.text.includes(tip.hint.san), 'and it is drawn under the board', tip.text);
+  const why = await phone.evaluate(() => ({
+    hidden: document.querySelector('#coachWhy').hidden,
+    text: document.querySelector('#coachWhy').textContent.trim(),
+  }));
+  ok(why.hidden === false && why.text.length > 10, 'with a plain sentence on why the move is good', why);
   await phone.screenshot({ path: `${SHOTS}/32-study-coach-phone.png` });
 
   await browser.close();

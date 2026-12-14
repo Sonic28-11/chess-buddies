@@ -82,8 +82,79 @@ export const LINES = {
   ],
 };
 
-export function pickLine(kind) {
-  const pool = LINES[kind] || LINES.spectator;
+
+// The same table, in English: short, warm, and never cruel.
+export const LINES_EN = {
+  ownerWin: [
+    'Clean finish. That was your table from move one.',
+    'Well played, that was not luck.',
+    'You kept the pressure on and it paid off.',
+    'Good game. Your opponent is still looking for an excuse.',
+    'Nice one. Same again?',
+  ],
+  ownerWinFast: [
+    'Over in minutes. That was a heist, not a game.',
+    'They were still warming up and you were done.',
+    'Fast and brutal. Well played.',
+    'They were reading the rules while you were winning.',
+  ],
+  ownerWinLong: [
+    'Long game, cool head, right result.',
+    'You sat there for all of it and never let go.',
+    'A proper grind, and you came out on top.',
+    'Patience wins games like that.',
+  ],
+  ownerLoss: [
+    'They got you this time. Next game is yours.',
+    'Good game. Look at where the position turned.',
+    'Lost one, learned one. Rematch?',
+    'Close enough to be annoying. Run it back.',
+  ],
+  ownerDraw: [
+    'A draw. Nobody cracked it, or nobody dared.',
+    'Nobody won, so a rematch decides it.',
+    'Level game. The story is not finished.',
+  ],
+  friendWin: [
+    'Good game, that was well played.',
+    'Clean win. The table saw it.',
+    'Nicely done, that finish was sharp.',
+    'Solid game from start to finish.',
+  ],
+  friendLoss: [
+    'Lost this one, but nobody wins them all.',
+    'They played well. You will spot it next time.',
+    'Tough one. Rematch and settle it.',
+    'So close. Run it back.',
+  ],
+  friendDraw: [
+    'A draw. Nobody cracked it, or nobody dared.',
+    'Nobody won, so a rematch decides it.',
+    'Level game. The story is not finished.',
+  ],
+  spectator: [
+    'That is the game. The next one should be good.',
+    'Respectable match. Rematch is waiting.',
+    'Done. Get ready for the next round.',
+  ],
+};
+
+export const QUEEN_LINES_EN = [
+  (taker, loser) => `${taker} took ${loser}'s queen. That is not chess, that is armed robbery.`,
+  (taker, loser) => `The queen left ${loser} and moved in with ${taker}. Brutal.`,
+  (taker, loser) => `${loser} was spoiling that queen, and now ${taker} is playing with it.`,
+  (taker, loser) => `Queen gone! ${taker} says thanks, the rest of the table is laughing.`,
+  (taker, loser) => `${taker} has the queen and ${loser} is still looking for it.`,
+  (taker, loser) => `No way. ${loser}'s queen is off the board and ${taker} is being very polite about it.`,
+  (taker, loser) => `${loser} paid full price for that queen. ${taker} got it free.`,
+  (taker, loser) => `The queen is in ${taker}'s pocket and ${loser} is recalculating.`,
+  (taker, loser) => `${taker} to ${loser}: your queen looked tired, I gave it a holiday.`,
+  (taker, loser) => `The whole table is laughing: ${loser} lost the queen, ${taker} takes the medals.`,
+];
+
+export function pickLine(kind, lang = 'ar') {
+  const book = String(lang).startsWith('en') ? LINES_EN : LINES;
+  const pool = book[kind] || book.spectator;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
@@ -102,8 +173,9 @@ export const QUEEN_LINES = [
   (taker, loser) => `الطاولة كلها بتضحك: ${loser} ضيّع الوزير، و${taker} بياخد الأوسمة 🎖️`,
 ];
 
-export function pickQueenLine(taker, loser, seed = 0) {
+export function pickQueenLine(taker, loser, seed = 0, lang = 'ar') {
   // Same seed, same line, so both players read the same joke.
-  const line = QUEEN_LINES[Math.abs(Math.trunc(seed)) % QUEEN_LINES.length];
+  const book = String(lang).startsWith('en') ? QUEEN_LINES_EN : QUEEN_LINES;
+  const line = book[Math.abs(Math.trunc(seed)) % book.length];
   return line(taker, loser);
 }

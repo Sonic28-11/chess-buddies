@@ -9,13 +9,14 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/api-test.mjs && node test/clock-test.mjs && node test/lines-test.mjs && node test/ui-test.mjs && node test/features-test.mjs && node test/black-test.mjs && node test/social-test.mjs && node test/db-test.mjs && node test/friends-test.mjs && node test/open-test.mjs && node test/open-ui-test.mjs && node test/lang-test.mjs",
+    "test": "node test/api-test.mjs && node test/clock-test.mjs && node test/lines-test.mjs && node test/ui-test.mjs && node test/features-test.mjs && node test/black-test.mjs && node test/social-test.mjs && node test/db-test.mjs && node test/friends-test.mjs && node test/open-test.mjs && node test/open-ui-test.mjs && node test/lang-test.mjs && node test/teach-test.mjs",
     "test:api": "node test/api-test.mjs",
     "test:clock": "node test/clock-test.mjs",
     "test:ui": "node test/ui-test.mjs",
     "test:features": "node test/features-test.mjs",
     "test:social": "node test/social-test.mjs",
-    "test:friends": "node test/friends-test.mjs && node test/open-test.mjs && node test/open-ui-test.mjs && node test/lang-test.mjs",
-    "test:db": "node test/db-test.mjs"
+    "test:friends": "node test/friends-test.mjs && node test/open-test.mjs && node test/open-ui-test.mjs && node test/lang-test.mjs && node test/teach-test.mjs",
+    "test:db": "node test/db-test.mjs",
+    "test:teach": "node test/teach-test.mjs"
   }
 }

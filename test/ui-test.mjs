@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.join(here, '..', 'server.js');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-import { LINES } from '../public/lines.js';
+import { LINES, LINES_EN } from '../public/lines.js';
 import { Chess } from '../lib/chess.js';
 
 const PORT = 8098;
@@ -212,10 +212,13 @@ try {
   // the end-of-game celebration
   const cheerA = await A.$eval('#boardOverlay .cheer', (el) => ({ text: el.textContent.trim(), dir: el.getAttribute('dir') }));
   const ownerWins = [...LINES.ownerWin, ...LINES.ownerWinFast, ...LINES.ownerWinLong];
-  ok(cheerA.dir === 'rtl' && /[\u0600-\u06FF]/.test(cheerA.text), 'the owner gets an Arabic celebration on the board', cheerA);
-  ok(ownerWins.includes(cheerA.text), 'it comes from the owner-wins pool (this was a quick mate)', cheerA.text);
+  const ownerWinsEn = [...LINES_EN.ownerWin, ...LINES_EN.ownerWinFast, ...LINES_EN.ownerWinLong];
+  const english = await A.evaluate(() => document.documentElement.lang);
+  ok(cheerA.text.length > 0 && cheerA.dir === (english === 'ar' ? 'rtl' : 'ltr'), 'the owner gets a celebration on the board, in their language', { cheerA, english });
+  ok(english === 'ar' ? ownerWins.includes(cheerA.text) : ownerWinsEn.includes(cheerA.text), 'it comes from the owner-wins pool (this was a quick mate)', cheerA.text);
   const cheerB = await B.$eval('#boardOverlay .cheer', (el) => el.textContent.trim());
-  ok([...LINES.friendLoss, ...LINES.friendDraw].includes(cheerB), 'the friend gets their own line instead', cheerB);
+  const friendPool = english === 'ar' ? [...LINES.friendLoss, ...LINES.friendDraw] : [...LINES_EN.friendLoss, ...LINES_EN.friendDraw];
+  ok(friendPool.includes(cheerB), 'the friend gets their own line instead', cheerB);
   ok(cheerB !== cheerA.text, 'the two screens do not show the same line');
   const noHelp = ['مساعد', 'ساعد', 'يساعد', 'مساعدة', 'assist', 'helper', 'hint', 'coach', 'cheat', 'غش', 'ذكاء', 'bot'];
   ok(!noHelp.some((w) => (cheerA.text + cheerB).toLowerCase().includes(w.toLowerCase())), 'neither line mentions help');

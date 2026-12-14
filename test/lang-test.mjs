@@ -106,6 +106,64 @@ async function main() {
   ok(room.overflow === true, 'the room fits a 390px phone in Arabic', room);
   await page.screenshot({ path: `${SHOTS}/41-arabic-room.png` });
 
+  // the tab title and the server's own words follow the language too
+  const chrome = await page.evaluate(async () => {
+    const i18n = await import('/i18n.js');
+    return {
+      title: document.title,
+      illegal: i18n.errText('illegal move'),
+      notTurn: i18n.errText('not your turn'),
+      unknown: i18n.errText('some new server message'),
+    };
+  });
+  ok(/[\u0600-\u06FF]/.test(chrome.title), 'the browser tab is in Arabic', chrome.title);
+  ok(/[\u0600-\u06FF]/.test(chrome.illegal) && /[\u0600-\u06FF]/.test(chrome.notTurn), 'server errors come back in Arabic', chrome);
+  ok(chrome.unknown === 'some new server message', 'a message with no translation is left alone', chrome.unknown);
+
+  // ---- the coach explains itself, in the language on screen
+  const why = await page.evaluate(async () => {
+    const { explainMove } = await import('/teach.js');
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    return {
+      ar: explainMove(start, { from: 'g1', to: 'f3' }, 'ar'),
+      en: explainMove(start, { from: 'g1', to: 'f3' }, 'en'),
+      illegal: explainMove(start, { from: 'e2', to: 'e5' }, 'ar'),
+    };
+  });
+  ok(/[\u0600-\u06FF]/.test(why.ar) && /الحصان/.test(why.ar), 'the why under a move is written in Arabic', why.ar);
+  ok(/knight/i.test(why.en), 'and in English when English is chosen', why.en);
+  ok(why.illegal === '', 'an illegal move gets no explanation', why.illegal);
+
+  // ---- the curriculum sheet, in Arabic, from the home card
+  await page.click('#leaveBtn');
+  await page.waitForSelector('#home.active', { timeout: 8000 });
+  await page.click('#learnBtn');
+  await page.waitForSelector('#learn:not([hidden])', { timeout: 6000 });
+  const learn = await page.evaluate(() => {
+    const areas = [...document.querySelectorAll('#learnBody .learn-area-head')].map((e) => e.textContent.trim());
+    const cards = [...document.querySelectorAll('#learnBody .learn-card')];
+    return {
+      areas,
+      cards: cards.length,
+      arabicCards: cards.filter((c) => /[\u0600-\u06FF]/.test(c.textContent)).length,
+      first: cards[0] ? cards[0].querySelector('h3').textContent.trim() : '',
+      dir: document.querySelector('#learnBody').dir,
+      overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    };
+  });
+  ok(learn.areas.length === 3 && learn.areas.every((a) => /[\u0600-\u06FF]/.test(a)), 'the curriculum has its three areas in Arabic', learn.areas);
+  ok(learn.cards >= 9 && learn.arabicCards === learn.cards, 'every lesson card is in Arabic', learn);
+  ok(learn.dir === 'rtl', 'and the sheet reads right to left', learn.dir);
+  ok(learn.overflow === true, 'the sheet fits a 390px phone', learn.overflow);
+  await page.screenshot({ path: `${SHOTS}/42-arabic-learn.png` });
+  await page.click('#learnClose');
+  await page.waitForFunction(() => document.querySelector('#learn').hidden === true, { timeout: 4000 });
+  ok(true, 'and it closes again');
+
+  // back into a room for the reload check below
+  await page.click('#createBtn');
+  await page.waitForSelector('#room.active', { timeout: 12000 });
+
   // ---- the choice survives a reload, and switching back is whole again
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#room.active', { timeout: 12000 });
