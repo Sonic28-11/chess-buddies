@@ -8,6 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
+import { commentFor } from './lib/teacher.js';
 import { createStore } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -531,9 +532,14 @@ function roomState(room, session) {
     clock: clockJson(room),
     serverNow: Date.now(),
     players: {
-      w: room.players.w ? { name: room.players.w.name, online: isOnline(room, 'w') } : null,
-      b: room.players.b ? { name: room.players.b.name, online: isOnline(room, 'b') } : null,
+      w: room.players.w
+        ? { name: room.players.w.name, nameKey: room.players.w.nameKey || null, online: isOnline(room, 'w') }
+        : null,
+      b: room.players.b
+        ? { name: room.players.b.name, nameKey: room.players.b.nameKey || null, online: isOnline(room, 'b') }
+        : null,
     },
+    teacher: room.teacher || null,
     rematch: room.rematch,
     chat: room.chat.slice(-60),
     you: session
@@ -606,7 +612,9 @@ function askEngine(fen, timeMs = COACH_MS, skill = null) {
 // A bot is an ordinary account marked as one, seated in an ordinary room, so
 // the board, the clocks and the rules need to know nothing about it. It plays
 // with the same engine the coach uses, at the strength its level names.
+const TEACHER = { name: 'engineer-teacher', label: 'teacher', skill: 8, ms: 700, delay: 700, nameKey: 'teacher.name' };
 const BOTS = {
+  teacher: TEACHER,
   easy: { name: 'bot-easy', label: 'easy', skill: 2, ms: 400, delay: 420 },
   medium: { name: 'bot-medium', label: 'medium', skill: 8, ms: 650, delay: 520 },
   strong: { name: 'bot-strong', label: 'strong', skill: 15, ms: 1100, delay: 620 },
@@ -695,6 +703,61 @@ function scheduleBotMove(room) {
     }
   }, cfg.delay);
   if (timer.unref) timer.unref();
+}
+
+/* ---------------------------------------------------------------- teacher */
+
+// After the player moves, the teacher looks at the position the player was
+// looking at, finds the move he would have played, and measures what the move
+// on the board cost. He then says it plainly in the room, and the browser puts
+// it into the language on screen.
+const TEACH_MS = Number(process.env.TEACH_MS || 700);
+const teaching = new Set();
+
+function scheduleTeacherComment(room, { fenBefore, mv }) {
+  if (teaching.has(room.code)) return;
+  teaching.add(room.code);
+  (async () => {
+    try {
+      const humanSign = mv.color === 'w' ? 1 : -1;
+      const best = await askEngine(fenBefore, TEACH_MS, null);
+      const bestMove = best && best.result ? best.result : null;
+      let afterScore = null;
+      let mateAgainst = false;
+      if (!bestMove || bestMove.san !== mv.san) {
+        const probe = new Chess(fenBefore);
+        let played = null;
+        try {
+          played = probe.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+        } catch {
+          played = null;
+        }
+        if (played && !probe.isGameOver()) {
+          // The opponent is to move now, so a mate for them is a mate against us.
+          const after = await askEngine(probe.fen(), 500, null);
+          if (after && after.result) {
+            afterScore = after.result.score;
+            mateAgainst = typeof after.result.mateIn === 'number' && after.result.mateIn > 0;
+          }
+        }
+      }
+      const comment = commentFor({
+        fenBefore,
+        playedSan: mv.san,
+        best: bestMove,
+        afterScore,
+        humanSign,
+        mateAgainst,
+      });
+      room.chat.push({ name: 'engineer-teacher', nameKey: 'teacher.name', teacher: true, ...comment });
+      if (room.chat.length > 200) room.chat = room.chat.slice(-200);
+      broadcast(room);
+    } catch (err) {
+      console.error('teacher comment failed', err.message);
+    } finally {
+      teaching.delete(room.code);
+    }
+  })();
 }
 
 /* -------------------------------------------------------------- open play */
@@ -1199,6 +1262,34 @@ async function handleApi(req, res, url) {
     return json(res, 200, { code, color: myColor, level, bot: bot.name });
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/teacher') {
+    const bot = botAccount('teacher');
+    const asked = ['w', 'b'].includes(body.color) ? body.color : 'w';
+    const myColor = asked;
+    const timeControl = parseTimeControl(body);
+    const code = makeCode();
+    const room = newRoomObject({
+      code,
+      createdAt: Date.now(),
+      lastActive: Date.now(),
+      players: { w: null, b: null },
+      moves: [],
+      status: 'playing',
+      result: null,
+      rematch: { w: false, b: false },
+      chat: [{ name: 'engineer-teacher', nameKey: 'teacher.name', teacher: true, kind: 'hello', ts: Date.now() }],
+      timeControl,
+    });
+    room.players[myColor] = { id: session.id, name: session.name };
+    room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: 'teacher', nameKey: 'teacher.name' };
+    room.teacher = { seat: other(myColor), human: myColor };
+    rooms.set(code, room);
+    clockStart(room);
+    broadcast(room);
+    scheduleBotMove(room);
+    return json(res, 200, { code, color: myColor, teacher: true });
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/coach') {
     const account = accounts.get(session.account);
     if (!account) return json(res, 404, { error: 'no such account' });
@@ -1299,6 +1390,7 @@ async function handleApi(req, res, url) {
     const from = String(body.from || '');
     const to = String(body.to || '');
     const promotion = ['q', 'r', 'b', 'n'].includes(body.promotion) ? body.promotion : undefined;
+    const fenBefore = room.chess.fen();
     let mv;
     try {
       mv = room.chess.move({ from, to, promotion });
@@ -1307,6 +1399,7 @@ async function handleApi(req, res, url) {
     }
     if (!mv) return json(res, 400, { error: 'illegal move' });
     applyMove(room, mv);
+    if (room.teacher && seat === room.teacher.human) scheduleTeacherComment(room, { fenBefore, mv });
     scheduleBotMove(room);
     return json(res, 200, roomState(room, session));
   }

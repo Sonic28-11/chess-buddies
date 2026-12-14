@@ -117,6 +117,7 @@
               <input type="checkbox" id="coachToggle" />
               <span data-i18n="open.coach">study coach: a hint on your turn</span>
             </label>
+            <button id="teacherBtn" class="btn wide primary-ghost" type="button" data-i18n="teacher.play">play with المهندس</button>
             <button id="learnBtn" class="btn wide" type="button" data-i18n="learn.open">learn chess</button>
             <p class="hint" id="queueHint"></p>
           </div>
@@ -168,6 +169,14 @@
 
         <div class="layout">
           <div class="board-col">
+            <div id="teacherStrip" class="teacher-strip" hidden>
+              <img class="teacher-face" id="teacherFace" alt="" />
+              <div class="teacher-say">
+                <span class="teacher-name" data-i18n="teacher.name">المهندس</span>
+                <span class="teacher-line" id="teacherLine" dir="auto"></span>
+              </div>
+            </div>
+
             <div class="player-card" id="topPlayer">
               <span class="dot"></span>
               <span class="pname">—</span>

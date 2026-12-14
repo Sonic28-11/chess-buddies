@@ -190,6 +190,8 @@ async function boot() {
   }
   const learnBtn = $('#learnBtn');
   if (learnBtn) learnBtn.addEventListener('click', () => openLearn());
+  const teacherBtn = $('#teacherBtn');
+  if (teacherBtn) teacherBtn.addEventListener('click', () => playTeacher().catch((err) => toast(err.message)));
   const learnClose = $('#learnClose');
   if (learnClose) learnClose.addEventListener('click', () => closeLearn());
   const coachToggle = $('#coachToggle');
@@ -590,6 +592,13 @@ async function openMatched(code) {
   if (hint) hint.textContent = '';
   const st = await api('POST', `/api/rooms/${code}/join`, {});
   enterRoom(code, st);
+}
+
+async function playTeacher() {
+  await ensureSignedIn();
+  const data = await api('POST', '/api/teacher', { color: S.color === 'b' ? 'b' : 'w', time: S.time });
+  const st = await api('GET', `/api/rooms/${data.code}`);
+  enterRoom(data.code, st);
 }
 
 async function playBot(level) {
@@ -1160,6 +1169,7 @@ function render() {
   renderPlayers(r);
   renderBoard();
   renderMoves(r);
+  renderTeacher(r);
   renderChat(r);
   renderButtons(r);
   renderOverlay(r);
@@ -1225,7 +1235,7 @@ function renderPlayers(r) {
 
 function fillCard(el, r, color, isMe) {
   const p = r.players[color];
-  el.querySelector('.pname').textContent = p ? p.name : t('card.waiting');
+  el.querySelector('.pname').textContent = p ? (p.nameKey ? t(p.nameKey) : p.name) : t('card.waiting');
   el.classList.toggle('online', !!(p && p.online));
   el.classList.toggle('turn', r.status === 'playing' && r.turn === color);
   const tags = [colorName(color)];
@@ -1478,6 +1488,40 @@ function renderMoves(r) {
   el.scrollTop = el.scrollHeight;
 }
 
+// The avatar is one file: drop a new picture at this path and the teacher
+// wears it everywhere, in the room and in the chat.
+const TEACHER_AVATAR = '/teacher-avatar.svg';
+
+/** What the teacher says, in the language on screen. */
+function teacherText(m) {
+  if (!m || !m.kind) return '';
+  if (m.kind === 'hello') return t('teacher.hello');
+  const why = t(`teacher.why.${m.reason || 'general'}`);
+  const best = m.best || null;
+  if (m.grade === 'good') return `${t('teacher.good', { san: m.san })} ${why}`;
+  if (m.grade === 'fine') {
+    return `${t(best ? 'teacher.fine' : 'teacher.fineNoBest', { san: m.san, best })} ${why}`;
+  }
+  if (m.grade === 'inaccuracy') {
+    return `${t(best ? 'teacher.inaccuracy' : 'teacher.inaccuracyNoBest', { san: m.san, best })} ${why}`;
+  }
+  return `${t(best ? 'teacher.mistake' : 'teacher.mistakeNoBest', { san: m.san, best })} ${why}`;
+}
+
+/** The last thing the teacher said, and his face, over the board. */
+function renderTeacher(r) {
+  const strip = $('#teacherStrip');
+  if (!strip) return;
+  const on = !!(r && r.teacher);
+  strip.hidden = !on;
+  if (!on) return;
+  const face = $('#teacherFace');
+  if (face && face.getAttribute('src') !== TEACHER_AVATAR) face.setAttribute('src', TEACHER_AVATAR);
+  const said = [...(r.chat || [])].reverse().find((m) => m.teacher);
+  const line = $('#teacherLine');
+  if (line) line.textContent = said ? teacherText(said) : t('teacher.hello');
+}
+
 function renderChat(r) {
   const el = $('#chatLog');
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -1488,6 +1532,22 @@ function renderChat(r) {
       d.className = 'sys';
       const vars = m.vars && m.vars.level ? { ...m.vars, name: t('toast.bot', { level: t(`bot.${m.vars.level}`) }) } : m.vars;
       d.textContent = m.key ? t(m.key, vars) : m.text;
+      el.appendChild(d);
+      continue;
+    }
+    if (m.teacher) {
+      const d = document.createElement('div');
+      d.className = 'msg teacher';
+      const face = document.createElement('img');
+      face.className = 'teacher-mini';
+      face.setAttribute('src', TEACHER_AVATAR);
+      face.setAttribute('alt', '');
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = t('teacher.name');
+      d.appendChild(face);
+      d.appendChild(who);
+      d.appendChild(document.createTextNode(teacherText(m)));
       el.appendChild(d);
       continue;
     }

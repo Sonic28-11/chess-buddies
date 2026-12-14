@@ -35,6 +35,17 @@ ok(arabic.test(arabicLesson.title) && arabic.test(arabicLesson.body), 'and reads
 const englishLesson = lessonText(LESSONS[0], 'en');
 ok(!arabic.test(englishLesson.body), 'and in English when English is chosen', englishLesson.body.slice(0, 40));
 
+// ---- the teacher's judgement, on its own
+const { gradeMove, reasonFor } = await import('../lib/teacher.js');
+ok(gradeMove({ playedSan: 'e4', bestSan: 'e4', bestScore: 20, afterScore: 20 }) === 'good', 'the move he would have played is called right');
+ok(gradeMove({ playedSan: 'a3', bestSan: 'e4', bestScore: 25, afterScore: 10 }) === 'fine', 'a small difference stays fine, so he does not nag');
+ok(gradeMove({ playedSan: 'a3', bestSan: 'e4', bestScore: 30, afterScore: -70 }) === 'inaccuracy', 'a real slip is an inaccuracy');
+ok(gradeMove({ playedSan: 'a3', bestSan: 'e4', bestScore: 30, afterScore: -400 }) === 'mistake', 'losing a piece is a mistake, said plainly');
+ok(gradeMove({ playedSan: 'a3', bestSan: 'e4', bestScore: 30, afterScore: 30, mateAgainst: true }) === 'mistake', 'walking into mate is a mistake even when the score is quiet');
+ok(reasonFor('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', { from: 'e2', to: 'e4' }) === 'centre', 'a pawn to the centre is explained as the centre');
+ok(reasonFor('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', { from: 'g1', to: 'f3' }) === 'develop', 'a piece leaving home is explained as developing');
+ok(reasonFor('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', { from: 'e1', to: 'g1' }) === 'castle', 'castling is explained as getting the king safe');
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) {
   console.log('failed:', fails.join(' | '));
