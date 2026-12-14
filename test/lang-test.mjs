@@ -68,7 +68,7 @@ async function main() {
     random: document.querySelector('#randomBtn').textContent.trim(),
     bot: [...document.querySelectorAll('#botSeg [data-bot]')].map((b) => b.textContent.trim()),
     seat: [...document.querySelectorAll('#seatSeg [data-color]')].map((b) => b.textContent.trim()),
-    look: document.querySelector('#themeSeg [data-theme="walnut"]').textContent.trim(),
+    look: [...document.querySelectorAll('#themeSeg [data-theme]')].map((b) => b.textContent.trim()),
     foot: document.querySelector('.foot').textContent.trim(),
     stored: localStorage.getItem('cb.lang'),
     overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
