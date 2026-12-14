@@ -95,6 +95,25 @@
             <button id="joinBtn" class="btn">Join</button>
           </div>
 
+          <div class="divider"><span>or play anyone</span></div>
+
+          <div class="open-play">
+            <button id="randomBtn" class="btn wide" type="button">find me an opponent</button>
+            <div class="bot-row">
+              <span class="theme-label">bot</span>
+              <div class="seg" id="botSeg" role="group" aria-label="Bot strength">
+                <button type="button" class="seg-btn" data-bot="easy">easy</button>
+                <button type="button" class="seg-btn" data-bot="medium">medium</button>
+                <button type="button" class="seg-btn" data-bot="strong">strong</button>
+              </div>
+            </div>
+            <label class="coach-switch" id="coachSwitch" hidden>
+              <input type="checkbox" id="coachToggle" />
+              <span>study coach: a hint on your turn</span>
+            </label>
+            <p class="hint" id="queueHint"></p>
+          </div>
+
           <p class="hint" id="homeHint"></p>
         </div>
 

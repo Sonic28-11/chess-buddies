@@ -274,6 +274,25 @@ To change the art, drop twelve `<w|b><KQRBNP>.svg` files into
 `public/pieces/merida/` and update the licence note in
 `public/pieces/README.md`.
 
+## Open play: a random opponent, bots, and a study coach
+
+Any signed-in account can play without a code or a friend request:
+
+- **Find me an opponent** puts the account in a queue. The next account that asks
+  is paired with it into an ordinary room, colours drawn at random, 10 minutes a
+  side. Both sides poll `GET /api/queue` every two seconds while they wait, and
+  the queue forgets anyone who leaves or goes quiet for two minutes.
+- **Bot** seats one of three bot accounts in a normal room and answers every
+  human move with the same Stockfish the coach uses, told to play weaker
+  (`Skill Level` 2, 8 or 15) and given a shorter think. Bots are real accounts
+  marked `isBot`, so the board, the clocks and the rules need to know nothing
+  about them; they never appear in a people search and nobody can sign up as one.
+- **Study coach** is a per-account switch (`POST /api/coach`) that gives any
+  account the same coach machinery for itself, at `STUDY_MS` (900ms) instead of
+  the owner's `COACH_MS` (3s, roughly 18-20 plies). The owner keeps the deep
+  search and cannot switch it off. Everyone else's room state still carries no
+  hint, and their hint requests still get a 403.
+
 ## Keeping accounts on a free host
 
 A free host has no disk, so the files in `data/` do not survive a deploy. The

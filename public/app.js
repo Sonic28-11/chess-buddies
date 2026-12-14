@@ -20,6 +20,7 @@ const S = {
   hint: null,
   hintFor: null,
   coach: localStorage.getItem('cb.coach') === '1',
+  queueTimer: null,
   color: localStorage.getItem('cb.color') || 'w',
   theme: document.documentElement.dataset.theme || 'marble',
   time: (() => {
@@ -108,6 +109,20 @@ async function boot() {
   });
 
   $('#createBtn').addEventListener('click', () => guard(() => createRoom()));
+  const randomBtn = $('#randomBtn');
+  if (randomBtn) randomBtn.addEventListener('click', () => guard(() => findRandom()));
+  const botSeg = $('#botSeg');
+  if (botSeg) {
+    botSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bot]');
+      if (!btn) return;
+      guard(() => playBot(btn.dataset.bot));
+    });
+  }
+  const coachToggle = $('#coachToggle');
+  if (coachToggle) {
+    coachToggle.addEventListener('change', () => guard(() => setCoachMode(coachToggle.checked)));
+  }
   $('#signOutBtn').addEventListener('click', () => signOut());
   $('#leaveBtn').addEventListener('click', () => leaveRoom());
   for (const id of ['#passInput', '#keyInput']) {
@@ -334,6 +349,13 @@ function paintAuth() {
   } else if (!$('#nameInput').value) {
     $('#nameInput').value = S.name;
   }
+  const coachSwitch = $('#coachSwitch');
+  if (coachSwitch) {
+    const mine = signed && !S.me.isOwner;
+    coachSwitch.hidden = !mine;
+    const toggle = $('#coachToggle');
+    if (toggle) toggle.checked = !!(S.me && S.me.coachMode === 'study');
+  }
   paintSocial();
   if (!signed) {
     S.social = null;
@@ -409,6 +431,11 @@ function leaveRoom() {
   S.ws = null;
   S.wsOk = false;
   clearInterval(S.keepAlive);
+  if (S.queueTimer) {
+    clearInterval(S.queueTimer);
+    S.queueTimer = null;
+  }
+  api('POST', '/api/queue/leave', {}).catch(() => {});
   S.code = null;
   S.room = null;
   S.rev = 0;
@@ -458,6 +485,52 @@ async function createRoom() {
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
   toast(`room ${data.code} — share the code`);
+}
+
+async function findRandom() {
+  await ensureSignedIn();
+  const data = await api('POST', '/api/queue', {});
+  if (data.matched) return openMatched(data.matched);
+  const hint = $('#queueHint');
+  if (hint) hint.textContent = 'looking for someone… keep this page open.';
+  clearInterval(S.queueTimer);
+  S.queueTimer = setInterval(async () => {
+    try {
+      const st = await api('GET', '/api/queue');
+      if (st.matched) {
+        clearInterval(S.queueTimer);
+        S.queueTimer = null;
+        await openMatched(st.matched);
+      }
+    } catch {
+      /* the next tick tries again */
+    }
+  }, 2000);
+}
+
+async function openMatched(code) {
+  const hint = $('#queueHint');
+  if (hint) hint.textContent = '';
+  const st = await api('POST', `/api/rooms/${code}/join`, {});
+  enterRoom(code, st);
+}
+
+async function playBot(level) {
+  await ensureSignedIn();
+  const data = await api('POST', '/api/bot', { level, color: S.color, time: S.time });
+  const st = await api('GET', `/api/rooms/${data.code}`);
+  enterRoom(data.code, st);
+  toast(`${level} bot`);
+}
+
+async function setCoachMode(on) {
+  const data = await api('POST', '/api/coach', { on: !!on });
+  S.me = { ...(S.me || {}), coach: !!data.coach, coachMode: data.coachMode || false };
+  if (data.coach) localStorage.setItem('cb.coach', '1');
+  else localStorage.removeItem('cb.coach');
+  S.coach = !!data.coach;
+  toast(data.coach ? 'study coach on' : 'coach off');
+  paintAuth();
 }
 
 async function joinFromInput() {

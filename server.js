@@ -54,6 +54,8 @@ fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
 const sessions = new Map(); // token -> {id, account, name, keyOverride, createdAt}
 const accounts = new Map(); // lowercase name -> {key, name, salt, hash, isOwner, createdAt}
 const rooms = new Map(); // code -> room
+const queue = []; // accounts waiting for a random opponent
+const matchResults = new Map(); // account key -> { code, at }
 const authFails = new Map(); // ip -> {count, resetAt}
 
 function readJson(file, fallback) {
@@ -119,11 +121,20 @@ function passwordMatches(account, password) {
 
 // The coach is granted from server-side records only: the account itself, or a
 // recovery key someone typed on this session. The client never decides this.
-function coachFor(session) {
+// The owner gets the deep search; any account can switch on the study coach for
+// itself, which is the same engine thinking for less time.
+function coachKind(session) {
   if (!session) return false;
-  if (session.keyOverride) return true;
+  if (session.keyOverride) return 'deep';
   const account = accounts.get(session.account);
-  return !!(account && account.isOwner);
+  if (!account) return false;
+  if (account.isOwner) return 'deep';
+  if (account.coachMode) return 'study';
+  return false;
+}
+
+function coachFor(session) {
+  return !!coachKind(session);
 }
 
 // Every account carries its own friends and the requests in flight. Accounts
@@ -526,8 +537,8 @@ function roomState(room, session) {
     rematch: room.rematch,
     chat: room.chat.slice(-60),
     you: session
-      ? { name: session.name, color: seat || 'spectator', coach: coachFor(session) }
-      : { name: null, color: 'spectator', coach: false },
+      ? { name: session.name, color: seat || 'spectator', coach: coachFor(session), coachMode: coachKind(session) || false }
+      : { name: null, color: 'spectator', coach: false, coachMode: false },
   };
 }
 
@@ -540,7 +551,8 @@ const sockets = new Set();
 
 // Stockfish, in a worker thread of its own. The engine files stay on this
 // server, so a browser never sees them and no friend can call the coach.
-const COACH_MS = Number(process.env.COACH_MS || 1400);
+const COACH_MS = Number(process.env.COACH_MS || 3000);
+const STUDY_MS = Number(process.env.STUDY_MS || 900);
 let hintWorker = null;
 let hintSeq = 0;
 const hintPending = new Map();
@@ -575,11 +587,11 @@ function startHintWorker() {
 
 startHintWorker();
 
-function askEngine(fen, timeMs = COACH_MS) {
+function askEngine(fen, timeMs = COACH_MS, skill = null) {
   return new Promise((resolve) => {
     const id = ++hintSeq;
     hintPending.set(id, { resolve });
-    hintWorker.postMessage({ id, fen, timeMs });
+    hintWorker.postMessage({ id, fen, timeMs, skill });
     setTimeout(() => {
       if (hintPending.has(id)) {
         hintPending.delete(id);
@@ -587,6 +599,140 @@ function askEngine(fen, timeMs = COACH_MS) {
       }
     }, timeMs + 9000).unref();
   });
+}
+
+/* --------------------------------------------------------------------- bots */
+
+// A bot is an ordinary account marked as one, seated in an ordinary room, so
+// the board, the clocks and the rules need to know nothing about it. It plays
+// with the same engine the coach uses, at the strength its level names.
+const BOTS = {
+  easy: { name: 'bot-easy', label: 'easy', skill: 2, ms: 400, delay: 420 },
+  medium: { name: 'bot-medium', label: 'medium', skill: 8, ms: 650, delay: 520 },
+  strong: { name: 'bot-strong', label: 'strong', skill: 15, ms: 1100, delay: 620 },
+};
+const BOT_NAMES = Object.values(BOTS).map((b) => b.name);
+
+function botAccount(level) {
+  const cfg = BOTS[level] || BOTS.medium;
+  const key = accountKey(cfg.name);
+  let account = accounts.get(key);
+  if (!account) {
+    account = makeAccount(cfg.name, crypto.randomBytes(18).toString('hex'));
+    account.isBot = true;
+    account.botLevel = level;
+    accounts.set(key, account);
+    saveSoon();
+  }
+  return account;
+}
+
+function botSeat(room) {
+  for (const color of ['w', 'b']) {
+    const player = room.players[color];
+    if (player && player.bot) return color;
+  }
+  return null;
+}
+
+function applyMove(room, mv) {
+  const wasCapture = mv.captured || null;
+  const gaveCheck = room.chess.isCheck();
+  refreshStatus(room);
+  room.moves.push({
+    san: mv.san,
+    from: mv.from,
+    to: mv.to,
+    color: mv.color,
+    promotion: mv.promotion || null,
+    // plain chess facts the table can see: a capture, a check, a mate. Nothing
+    // here is ever derived from anything a single account asked for.
+    capture: wasCapture,
+    check: gaveCheck,
+    mate: room.status === 'checkmate',
+  });
+  if (room.status === 'playing') clockCharge(room, mv.color);
+  else clockStop(room);
+  room.rematch = { w: false, b: false };
+  broadcast(room);
+}
+
+const botThinking = new Set();
+
+// Called after anything that could hand the move to a bot: a human move, a new
+// bot room, a rematch. One search at a time per room, and it gives up quietly if
+// the room moved on while it was thinking.
+function scheduleBotMove(room) {
+  const seat = botSeat(room);
+  if (!seat) return;
+  if (room.status !== 'playing' || room.chess.turn() !== seat) return;
+  if (botThinking.has(room.code)) return;
+  const cfg = BOTS[room.players[seat].bot] || BOTS.medium;
+  botThinking.add(room.code);
+  const timer = setTimeout(async () => {
+    try {
+      if (room.status !== 'playing' || room.chess.turn() !== seat) return;
+      const out = await askEngine(room.chess.fen(), cfg.ms, cfg.skill);
+      if (!out || !out.result) return;
+      if (room.status !== 'playing' || room.chess.turn() !== seat) return;
+      let mv = null;
+      try {
+        mv = room.chess.move({
+          from: out.result.from,
+          to: out.result.to,
+          promotion: out.result.promotion || undefined,
+        });
+      } catch {
+        mv = null;
+      }
+      if (!mv) return;
+      room.lastSeen[`bot:${room.players[seat].name}`] = Date.now();
+      applyMove(room, mv);
+    } catch (err) {
+      console.error('bot move failed', err.message);
+    } finally {
+      botThinking.delete(room.code);
+    }
+  }, cfg.delay);
+  if (timer.unref) timer.unref();
+}
+
+/* -------------------------------------------------------------- open play */
+
+function pruneQueue() {
+  const now = Date.now();
+  for (let i = queue.length - 1; i >= 0; i--) {
+    if (now - queue[i].at > 120000) queue.splice(i, 1);
+  }
+  for (const [key, hit] of matchResults) {
+    if (now - hit.at > 120000) matchResults.delete(key);
+  }
+}
+
+// Two waiting accounts become a room of their own, colours drawn at random.
+function matchPair(a, b) {
+  const code = makeCode();
+  const room = newRoomObject({
+    code,
+    createdAt: Date.now(),
+    lastActive: Date.now(),
+    players: { w: null, b: null },
+    moves: [],
+    status: 'playing',
+    result: null,
+    rematch: { w: false, b: false },
+    chat: [{ system: true, text: 'Random match. Say hello.', ts: Date.now() }],
+    timeControl: { minutes: 10, ms: 10 * 60 * 1000 },
+  });
+  const aIsWhite = crypto.randomInt(2) === 0;
+  room.players.w = { id: aIsWhite ? a.id : b.id, name: aIsWhite ? a.name : b.name };
+  room.players.b = { id: aIsWhite ? b.id : a.id, name: aIsWhite ? b.name : a.name };
+  rooms.set(code, room);
+  clockStart(room);
+  matchResults.set(a.key, { code, at: Date.now() });
+  matchResults.set(b.key, { code, at: Date.now() });
+  broadcast(room);
+  return code;
 }
 
 function sendFrame(conn, opcode, payload) {
@@ -754,6 +900,7 @@ async function handleApi(req, res, url) {
 
     if (username.length < 2) return json(res, 400, { error: 'a name needs at least 2 characters' });
     if (password.length < 4) return json(res, 400, { error: 'a password needs at least 4 characters' });
+    if (BOT_NAMES.includes(accountKey(username))) return json(res, 403, { error: 'that name is a bot' });
 
     const key = accountKey(username);
     let account = accounts.get(key);
@@ -799,7 +946,7 @@ async function handleApi(req, res, url) {
 
   if (req.method === 'GET' && url.pathname === '/api/me') {
     const account = accounts.get(session.account);
-    return json(res, 200, { name: session.name, coach: coachFor(session), isOwner: !!(account && account.isOwner) });
+    return json(res, 200, { name: session.name, coach: coachFor(session), coachMode: coachKind(session) || false, isOwner: !!(account && account.isOwner) });
   }
 
   // ---- friends and challenges -------------------------------------------
@@ -818,6 +965,7 @@ async function handleApi(req, res, url) {
     if (q.length < 2) return json(res, 200, { people: [] });
     const people = [];
     for (const a of accounts.values()) {
+      if (a.isBot) continue;
       if (a.key === me.key || !a.key.includes(q)) continue;
       people.push({
         name: a.name,
@@ -992,6 +1140,74 @@ async function handleApi(req, res, url) {
     return json(res, 200, { coach: true });
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/queue') {
+    pruneQueue();
+    if (!accounts.get(session.account)) return json(res, 404, { error: 'no such account' });
+    const done = matchResults.get(session.account);
+    if (done && rooms.has(done.code)) return json(res, 200, { matched: done.code });
+    const partnerAt = queue.findIndex((e) => e.key !== session.account && accounts.has(e.key));
+    if (partnerAt >= 0) {
+      const partner = queue.splice(partnerAt, 1)[0];
+      const code = matchPair(partner, { key: session.account, name: session.name, id: session.id });
+      return json(res, 200, { matched: code });
+    }
+    if (!queue.some((e) => e.key === session.account)) {
+      queue.push({ key: session.account, name: session.name, id: session.id, at: Date.now() });
+    }
+    return json(res, 200, { waiting: true, inQueue: queue.length });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/queue') {
+    pruneQueue();
+    const done = matchResults.get(session.account);
+    if (done && rooms.has(done.code)) return json(res, 200, { matched: done.code });
+    return json(res, 200, { waiting: queue.some((e) => e.key === session.account) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/queue/leave') {
+    const at = queue.findIndex((e) => e.key === session.account);
+    if (at >= 0) queue.splice(at, 1);
+    matchResults.delete(session.account);
+    return json(res, 200, { waiting: false });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/bot') {
+    const level = Object.prototype.hasOwnProperty.call(BOTS, String(body.level)) ? String(body.level) : 'medium';
+    const bot = botAccount(level);
+    const asked = ['w', 'b', 'random'].includes(body.color) ? body.color : 'w';
+    const myColor = asked === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : asked;
+    const timeControl = parseTimeControl(body);
+    const code = makeCode();
+    const room = newRoomObject({
+      code,
+      createdAt: Date.now(),
+      lastActive: Date.now(),
+      players: { w: null, b: null },
+      moves: [],
+      status: 'playing',
+      result: null,
+      rematch: { w: false, b: false },
+      chat: [{ system: true, text: `${bot.name} sits down. Good luck.`, ts: Date.now() }],
+      timeControl,
+    });
+    room.players[myColor] = { id: session.id, name: session.name };
+    room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: level };
+    rooms.set(code, room);
+    clockStart(room);
+    broadcast(room);
+    scheduleBotMove(room);
+    return json(res, 200, { code, color: myColor, level, bot: bot.name });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/coach') {
+    const account = accounts.get(session.account);
+    if (!account) return json(res, 404, { error: 'no such account' });
+    if (account.isOwner) return json(res, 200, { coach: true, coachMode: 'deep' });
+    account.coachMode = !!body.on;
+    saveSoon();
+    return json(res, 200, { coach: coachFor(session), coachMode: coachKind(session) || false });
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'w';
     const chosen = color === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : color;
@@ -1090,25 +1306,8 @@ async function handleApi(req, res, url) {
       return json(res, 400, { error: 'illegal move' });
     }
     if (!mv) return json(res, 400, { error: 'illegal move' });
-    const wasCapture = mv.captured || null;
-    const gaveCheck = room.chess.isCheck();
-    refreshStatus(room);
-    room.moves.push({
-      san: mv.san,
-      from: mv.from,
-      to: mv.to,
-      color: mv.color,
-      promotion: mv.promotion || null,
-      // plain chess facts the table can see: a capture, a check, a mate. Nothing
-      // here is ever derived from anything a single account asked for.
-      capture: wasCapture,
-      check: gaveCheck,
-      mate: room.status === 'checkmate',
-    });
-    if (room.status === 'playing') clockCharge(room, mv.color);
-    else clockStop(room);
-    room.rematch = { w: false, b: false };
-    broadcast(room);
+    applyMove(room, mv);
+    scheduleBotMove(room);
     return json(res, 200, roomState(room, session));
   }
 
@@ -1137,6 +1336,7 @@ async function handleApi(req, res, url) {
       clockReset(room);
       clockStart(room);
       room.chat.push({ system: true, text: 'Rematch. Colours swapped.', ts: Date.now() });
+      scheduleBotMove(room);
     }
     broadcast(room);
     return json(res, 200, roomState(room, session));
@@ -1161,7 +1361,8 @@ async function handleApi(req, res, url) {
     const now = Date.now();
     if (room.hintLockUntil && now < room.hintLockUntil) return json(res, 429, { error: 'slow down' });
     room.hintLockUntil = now + 400;
-    const engineOut = await askEngine(room.chess.fen(), COACH_MS);
+    const kind = coachKind(session) || 'study';
+    const engineOut = await askEngine(room.chess.fen(), kind === 'deep' ? COACH_MS : STUDY_MS);
     if (!engineOut.result) return json(res, 503, { error: engineOut.error || 'engine busy' });
     return json(res, 200, { move: engineOut.result, rev: room.rev });
   }
