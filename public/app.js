@@ -11,11 +11,13 @@ const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
 const TIMES = [1, 3, 5, 10, 15, 30, 0];
 const INCS = [0, 2, 5];
-const THEMES = ['walnut', 'club', 'marble'];
-const THEME_LABEL = { walnut: 'walnut and ivory', club: "gentlemen's club", marble: 'marble and gold' };
-const THEME_CHROME = { walnut: '#241a12', club: '#0a1712', marble: '#f6f3ec' };
-const PALETTES = ['day', 'royal', 'emerald', 'dark'];
-const DEFAULT_PALETTE = 'day';
+// Two looks for the whole site: a white room and the dark room. The lessons
+// wear the same one, so nothing on any screen is a third colour.
+const THEMES = ['white', 'dark'];
+const THEME_LABEL = { white: 'white', dark: 'dark' };
+const THEME_CHROME = { white: '#ffffff', dark: '#0a1712' };
+// Old lesson-colour names still arrive in a stored choice or a link.
+const PALETTE_ALIAS = { day: 'white', marble: 'white', royal: 'white', emerald: 'white', walnut: 'dark', club: 'dark', white: 'white', dark: 'dark' };
 
 const S = {
   me: null,
@@ -30,7 +32,7 @@ const S = {
   coach: localStorage.getItem('cb.coach') === '1',
   queueTimer: null,
   color: localStorage.getItem('cb.color') || 'w',
-  theme: document.documentElement.dataset.theme || 'marble',
+  theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'white',
   time: (() => {
     const raw = localStorage.getItem('cb.time');
     const stored = raw === null || raw === '' ? NaN : Number(raw);
@@ -102,17 +104,6 @@ function toast(text, ms = 2200) {
 // Everything the app itself drew, redrawn after a language switch.
 function repaint() {
   applyLang();
-  const paletteSeg = $('#paletteSeg');
-  if (paletteSeg) {
-    paletteSeg.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-palette]');
-      if (!btn) return;
-      const next = PALETTES.includes(btn.dataset.palette) ? btn.dataset.palette : '';
-      if (next) localStorage.setItem('cb.duoPalette', next);
-      else localStorage.removeItem('cb.duoPalette');
-      paintPalette();
-    });
-  }
   paintTime();
   paintEslamLevel();
   paintTheme();
@@ -252,17 +243,6 @@ async function boot() {
       S.inc = next;
       localStorage.setItem('cb.inc', String(S.inc));
       paintTime();
-    });
-  }
-  const paletteSeg = $('#paletteSeg');
-  if (paletteSeg) {
-    paletteSeg.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-palette]');
-      if (!btn) return;
-      const next = PALETTES.includes(btn.dataset.palette) ? btn.dataset.palette : '';
-      if (next) localStorage.setItem('cb.duoPalette', next);
-      else localStorage.removeItem('cb.duoPalette');
-      paintPalette();
     });
   }
   paintTime();
@@ -420,11 +400,17 @@ function paintEslamLevel() {
   }
 }
 
+// One switch for the whole site. The lessons read the same choice, so the
+// white room and the dark room are the only two looks anywhere.
 function applyTheme(next, announce) {
-  const theme = THEMES.includes(next) ? next : 'marble';
+  const theme = THEMES.includes(next) ? next : 'white';
   S.theme = theme;
   document.documentElement.dataset.theme = theme;
+  if (theme === 'white') document.documentElement.dataset.duoPalette = 'day';
+  else delete document.documentElement.dataset.duoPalette;
   try {
+    localStorage.setItem('cb.appearance', theme);
+    localStorage.removeItem('cb.duoPalette');
     localStorage.setItem('cb.theme', theme);
   } catch {
     /* private mode: the look just does not survive a reload */
@@ -432,27 +418,27 @@ function applyTheme(next, announce) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_CHROME[theme]);
   paintTheme();
+  paintPalette();
   if (announce) toast(t(`theme.${theme}`));
 }
 
 // The lesson room's colours. Daylight is what he picked, so it is what he gets
 // unless he says otherwise; 'dark' is the room as it first shipped.
+// The lesson room wears the site's look: white gets the daylight lesson room,
+// dark gets the dark one. A ?palette= link from before still lands on one of
+// the two instead of breaking.
 function paintPalette() {
-  let choice = localStorage.getItem('cb.duoPalette') || DEFAULT_PALETTE;
   const fromUrl = new URLSearchParams(location.search).get('palette');
   if (fromUrl !== null) {
-    choice = PALETTES.includes(fromUrl) ? fromUrl : DEFAULT_PALETTE;
-    localStorage.setItem('cb.duoPalette', choice);
+    const mapped = PALETTE_ALIAS[fromUrl] || 'white';
     const clean = new URL(location.href);
     clean.searchParams.delete('palette');
     history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+    applyTheme(mapped, false);
+    return;
   }
-  if (!PALETTES.includes(choice)) choice = DEFAULT_PALETTE;
-  if (choice === 'dark') delete document.documentElement.dataset.duoPalette;
-  else document.documentElement.dataset.duoPalette = choice;
-  for (const b of document.querySelectorAll('#paletteSeg .seg-btn')) {
-    b.classList.toggle('active', (b.dataset.palette || '') === choice);
-  }
+  if (S.theme === 'white') document.documentElement.dataset.duoPalette = 'day';
+  else delete document.documentElement.dataset.duoPalette;
 }
 
 // The sounds are made in the browser (see /sfx.js), so there is nothing to
