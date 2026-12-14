@@ -2,10 +2,9 @@ import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine, pickQueenLine } from '/lines.js';
 import { t, errText, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
 import { explainMove } from '/teach.js';
-import { AREAS, lessonsFor, lessonText } from '/lessons.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
-import { trainerCard } from '/trainer.js';
 import { openReplay } from '/replay.js';
+import { mountPath, repaintLesson, isLessonOpen } from '/duo.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -104,58 +103,18 @@ function repaint() {
   paintEslamLevel();
   paintTheme();
   renderLearn();
+  if (isLessonOpen()) repaintLesson();
   if (S.room) render();
 }
 
 /* ------------------------------------------------------------------ learn */
 
-// The lessons are content, not a screen of their own: one card per idea, in the
-// language the site is set to.
+// The teaching system lives in duo.js: a path of lessons, and a lesson you
+// play through. This only gives it the box on the اتعلم tab.
 function renderLearn() {
-  const body = $('#learnBody');
+  const body = $('#duoPath');
   if (!body) return;
-  const lang = getLang();
-  const frag = document.createDocumentFragment();
-  const pz = trainerCard();
-  frag.appendChild(pz);
-  for (const area of AREAS) {
-    const box = document.createElement('div');
-    box.className = 'learn-area';
-    const head = document.createElement('div');
-    head.className = 'learn-area-head';
-    head.textContent = area.title[lang] || area.title.en;
-    box.appendChild(head);
-    for (const lesson of lessonsFor(area.id)) {
-      const text = lessonText(lesson, lang);
-      const card = document.createElement('article');
-      card.className = 'learn-card';
-      const h = document.createElement('h3');
-      h.textContent = text.title;
-      const p = document.createElement('p');
-      p.textContent = text.body;
-      const tip = document.createElement('p');
-      tip.className = 'learn-tip';
-      tip.textContent = text.tip;
-      card.append(h, p, tip);
-      box.appendChild(card);
-    }
-    frag.appendChild(box);
-  }
-  body.replaceChildren(frag);
-  body.dir = lang === 'ar' ? 'rtl' : 'ltr';
-}
-
-function openLearn() {
-  renderLearn();
-  const sheet = $('#learn');
-  if (!sheet) return;
-  sheet.hidden = false;
-  sheet.scrollTop = 0;
-}
-
-function closeLearn() {
-  const sheet = $('#learn');
-  if (sheet) sheet.hidden = true;
+  mountPath(body);
 }
 
 function showScreen(which) {
@@ -204,8 +163,6 @@ async function boot() {
       guard(() => playBot(btn.dataset.bot));
     });
   }
-  const learnBtn = $('#learnBtn');
-  if (learnBtn) learnBtn.addEventListener('click', () => openLearn());
   for (const b of document.querySelectorAll('#homeTabs .tab')) {
     b.addEventListener('click', () => openTab(b.dataset.tab));
   }
@@ -227,8 +184,6 @@ async function boot() {
   }
   const eslamBtn = $('#eslamBtn');
   if (eslamBtn) eslamBtn.addEventListener('click', () => guard(() => playEslam()));
-  const learnClose = $('#learnClose');
-  if (learnClose) learnClose.addEventListener('click', () => closeLearn());
   const coachToggle = $('#coachToggle');
   if (coachToggle) {
     coachToggle.addEventListener('change', () => guard(() => setCoachMode(coachToggle.checked)));
@@ -500,6 +455,7 @@ function openTab(name) {
     panel.hidden = panel.dataset.panel !== tab;
   }
   if (tab === 'archive') renderArchive();
+  if (tab === 'learn') renderLearn();
   window.scrollTo(0, 0);
 }
 
