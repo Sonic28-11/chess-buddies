@@ -334,6 +334,15 @@ body.duo-locked { overflow: hidden; }
   border: 2px solid var(--ls-line);
 }
 .duo-card-body { margin: 0; font-size: 16px; line-height: 1.65; color: #e7f1f7; }
+.duo-note {
+  margin: 2px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px dashed var(--ls-line);
+  color: var(--ls-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
 .duo-card-tip { margin: 10px 0 0; font-size: 13.5px; color: var(--ls-muted); }
 
 .duo-board {
