@@ -371,9 +371,27 @@ body.duo-locked { overflow: hidden; }
 }
 .duo-card-tip { margin: 10px 0 0; font-size: 13.5px; color: var(--ls-muted); }
 
+/* The board sits inside a band, and the letters and numbers live in the band:
+   outside the squares, so no piece ever covers one. */
+.duo-board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 350px;
+  margin: 0 auto;
+  padding: 0 0 20px 20px;
+}
+
+.duo-board-wrap .duo-board {
+  max-width: none;
+  margin: 0;
+}
+
 .duo-coords {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 20px;
+  right: 0;
+  bottom: 20px;
   pointer-events: none;
   user-select: none;
   z-index: 3;
@@ -381,28 +399,26 @@ body.duo-locked { overflow: hidden; }
 
 .duo-coords span {
   position: absolute;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
   font-weight: 700;
-  padding: 1px 3px;
-  border-radius: 3px;
-  color: rgba(255, 255, 255, 0.95);
-  background: rgba(6, 12, 16, 0.42);
+  color: var(--ls-muted);
+  background: none;
+  padding: 0;
 }
 
 .duo-coords .duo-cf {
-  bottom: 1px;
-  margin-left: 1px;
+  bottom: -17px;
+  transform: translateX(-50%);
 }
 
 .duo-coords .duo-cr {
-  left: 1px;
-  margin-top: 1px;
+  left: -17px;
+  transform: translateY(-50%);
 }
 
 [data-duo-palette="day"] .duo-coords span {
-  color: #2a2118;
-  background: rgba(255, 252, 244, 0.82);
+  color: #7a6752;
 }
 
 .duo-board {
