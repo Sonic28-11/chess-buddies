@@ -85,7 +85,7 @@ ok(greedy.data.streak === 1, 'or a streak', greedy.data.streak);
 
 const bad = await call('POST', '/api/learn', { node: '../../etc/passwd' });
 ok(bad.status === 400, 'an unknown lesson is refused', bad.status);
-const bad2 = await call('POST', '/api/learn', { node: 'u9l9' });
+const bad2 = await call('POST', '/api/learn', { node: 'u1l0' });
 ok(bad2.status === 400, 'and so is a lesson outside the path', bad2.status);
 
 const read = await call('GET', '/api/learn');
