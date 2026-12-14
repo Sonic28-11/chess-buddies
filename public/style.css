@@ -47,6 +47,7 @@
 
   --sq-light: #ebd8b6;
   --sq-dark: #9a6741;
+  --coord-band: 16px;
   --coord-ink: #f4efe3;
   --coord-bg: rgba(6, 12, 16, 0.5);
   --grain:
@@ -227,6 +228,7 @@
   --hint: #4a7f6a;
   --hint-soft: rgba(74, 127, 106, 0.12);
 
+  --coord-band: 16px;
   --coord-ink: #201f1d;
   --coord-bg: rgba(255, 255, 255, 0.82);
   --sq-light: #f9f6f0;
@@ -1008,11 +1010,23 @@ input::placeholder {
   width: var(--board);
   height: var(--board);
   border: var(--frame-w) solid var(--frame);
+  /* The letters and numbers live on the frame, outside the squares, so a
+     piece can never sit on top of one. */
+  padding: 0 var(--coord-band) var(--coord-band) var(--coord-band);
+  box-sizing: border-box;
   border-radius: var(--frame-radius);
   overflow: hidden;
   background: var(--frame);
   box-shadow: var(--board-shadow), 0 0 0 var(--mount-w) var(--mount);
   touch-action: manipulation;
+}
+
+/* Every layer that sits on the squares covers the board and only the board:
+   the band around it belongs to the coordinates. */
+.board-holder > .pieces,
+.board-holder > .arrows,
+.board-holder > .board-overlay {
+  inset: 0 var(--coord-band) var(--coord-band) var(--coord-band);
 }
 
 .board {
@@ -1039,8 +1053,12 @@ input::placeholder {
 /* Files along the bottom edge, ranks up the left one. They sit above the
    pieces so a full board still reads, and they turn with the board. */
 .coords {
+  /* The board's own area: the band around it is the padding above. */
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: var(--coord-band);
+  right: var(--coord-band);
+  bottom: var(--coord-band);
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -1049,23 +1067,26 @@ input::placeholder {
 
 .coords span {
   position: absolute;
-  font-size: calc(var(--sq) * 0.19);
-  line-height: 1.2;
+  font-size: calc(var(--sq) * 0.2);
+  line-height: 1;
   font-weight: 700;
   letter-spacing: 0.02em;
-  padding: 0 3px;
-  border-radius: 3px;
+  padding: 0;
+  border-radius: 0;
   color: var(--coord-ink);
-  background: var(--coord-bg);
+  background: none;
+  opacity: 0.92;
 }
 
+/* Files hang under the bottom row, ranks sit left of the first file. */
 .coords .cf {
-  bottom: 2%;
-  transform: translateX(-100%);
+  bottom: calc(-1 * var(--coord-band) + 2px);
+  transform: translateX(-50%);
 }
 
 .coords .cr {
-  left: 2%;
+  left: calc(-1 * var(--coord-band) + 2px);
+  transform: translateY(-50%);
 }
 
 .sq.light {
@@ -2761,4 +2782,4 @@ input::placeholder {
     height: min(80vw, 320px);
     margin: 0 auto;
   }
-   }
+     }
