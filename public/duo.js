@@ -16,12 +16,9 @@ import { Chess } from '/vendor/chess.js';
 import { pieceImg } from '/pieces.js';
 import { t, getLang } from '/i18n.js';
 import { PUZZLES } from '/puzzles.js';
-import { AREAS, lessonsFor, lessonText } from '/lessons.js';
 
 const FILES = 'abcdefgh';
-const LESSONS_PER_UNIT = 4;
 const PUZZLES_PER_LESSON = 4;
-const UNIT_LEVEL = [1, 2, 3];
 const XP_PER_LESSON = 10;
 const XP_PERFECT = 5;
 
@@ -176,14 +173,259 @@ async function saveLesson(nodeId, perfect) {
 
 /* ------------------------------------------------------------------ content */
 
+// The curriculum, from nothing to playing: seven stages, three lessons each.
+// A stage opens when the one before it is finished, and the tactics inside a
+// lesson come from the same engine-confirmed set the trainer used, at the
+// level the stage has reached. The first stage is not tactics at all: it is
+// the board, the pieces, and how each one travels.
+export const CURRICULUM = [
+  {
+    id: 'basics',
+    level: 1,
+    title: { ar: 'الأساسيات', en: 'the basics' },
+    sub: { ar: 'من الصفر: البورد والقطع', en: 'from zero: the board and the pieces' },
+    lessons: [
+      {
+        title: { ar: 'البورد والرخ', en: 'the board and the rook' },
+        body: {
+          ar: 'البورد ٨ صفوف × ٨ أعمدة. كل لاعب عنده ملك ووزير ورخين وفيلين وحصانين وتمانية بيادق. الرخ بيمشي على الخطوط المستقيمة، طول وعرض، لأي مسافة.',
+          en: 'The board is 8 by 8. Each side has a king, a queen, two rooks, two bishops, two knights and eight pawns. A rook travels in straight lines, as far as it likes.',
+        },
+        tip: { ar: 'الملك أهم قطعة. الوزير أقوى قطعة.', en: 'The king matters most. The queen hits hardest.' },
+        drills: [
+          { fen: '7k/8/8/3R4/8/8/8/4K3 w - - 0 1', why: { ar: 'الرخ بيمشي على الخطوط المستقيمة: طول أو عرض، لأي مسافة.', en: 'The rook goes along files and ranks, as far as the board lets it.' } },
+        ],
+      },
+      {
+        title: { ar: 'البيدق', en: 'the pawn' },
+        body: {
+          ar: 'البيدق بيتقدم خطوة واحدة للأمام، وخطوتين في أول نقلة. بياخد مايل قدامه، مش على طول. وعمره ما بيرجع لورا.',
+          en: 'A pawn steps one square forward, or two on its first move. It captures diagonally, never straight ahead, and it never goes back.',
+        },
+        tip: { ar: 'البيدق اللي بيوصل آخر البورد بيترقّى لوزير.', en: 'A pawn that reaches the far end becomes a queen.' },
+        drills: [
+          { fen: '7k/8/8/8/8/3p4/4P3/4K3 w - - 0 1', why: { ar: 'البيدق بيتقدم للأمام، وبياخد القطعة اللي على جنبه مايل.', en: 'The pawn steps forward, and takes the piece beside it on the slant.' } },
+        ],
+      },
+      {
+        title: { ar: 'الحصان والفيل', en: 'the knight and the bishop' },
+        body: {
+          ar: 'الحصان بينط حرف L: مربعين في اتجاه ومربع على الجنب، وبينط فوق القطع. الفيل بيمشي على القطر بس، وكل فيل بيفضل على لون واحد طول الجيم.',
+          en: 'The knight jumps in an L: two squares one way, one the other, over anything in the way. The bishop stays on one colour for the whole game, along the diagonals.',
+        },
+        tip: { ar: 'الحصان في الوسط بيشوف تمانية مربعات، على الجنب اتنين.', en: 'A knight in the middle sees eight squares; on the edge, two.' },
+        drills: [
+          { fen: '7k/8/8/3N4/8/8/8/4K3 w - - 0 1', why: { ar: 'الحصان بينط حرف L، ومش بيتأثر بأي قطعة في طريقه.', en: 'The knight jumps in an L and nothing can block it.' } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'openings',
+    level: 1,
+    title: { ar: 'الافتتاحيات', en: 'the openings' },
+    sub: { ar: 'أول عشر نقلات', en: 'the first ten moves' },
+    lessons: [
+      {
+        title: { ar: 'ابدأ من الوسط', en: 'start in the middle' },
+        body: {
+          ar: 'ابدأ ببيدق في الوسط، e4 أو d4. الحركة دي بتفتح الطريق للفيل والوزير وبتدي قطعك مساحة تلعب فيها.',
+          en: 'Open with a centre pawn, e4 or d4. It frees your bishop and queen and gives your pieces room to work.',
+        },
+        tip: { ar: 'بيدقين في الوسط أحسن من عشر حركات على الجنب.', en: 'Two centre pawns beat ten side moves.' },
+      },
+      {
+        title: { ar: 'طلّع قطعك', en: 'bring the pieces out' },
+        body: {
+          ar: 'الحصان اللي قاعد في بيته مش بيعمل حاجة. طلّع الحصنة والفيلة قبل ما تفكر تهجم، ومتحركش نفس القطعة مرتين من غير سبب.',
+          en: 'A knight on the back rank does nothing. Get the knights and bishops out before you look for an attack, and do not move the same piece twice without a reason.',
+        },
+        tip: { ar: 'القطعة اللي متحركتش عمرها ما ساعدت.', en: 'A piece that never moved never helped.' },
+      },
+      {
+        title: { ar: 'حصّن بدري', en: 'castle early' },
+        body: {
+          ar: 'التحصين بيحط الملك ورا البيادق وبيقرّب الرخ من الوسط. اعمله في أول عشر حركات، قبل ما البورد يتفتح.',
+          en: 'Castling puts the king behind pawns and brings a rook towards the middle. Do it in the first ten moves, before the board opens up.',
+        },
+        tip: { ar: 'الملك اللي لسه ما اتحصّنش هدف سهل.', en: 'An uncastled king is a target.' },
+      },
+    ],
+  },
+  {
+    id: 'attack',
+    level: 2,
+    title: { ar: 'الهجوم', en: 'attacking play' },
+    sub: { ar: 'تهجم على الملك', en: 'going at the king' },
+    lessons: [
+      {
+        title: { ar: 'اهجم على الملك', en: 'attack the king' },
+        body: {
+          ar: 'الهجوم الحقيقي بيبدأ لما قطعك كلها بتبص على نفس الناحية. قبل ما تهجم، اسأل: مين هيشترك معايا؟',
+          en: 'A real attack starts when your pieces all look at the same side of the board. Before you attack, ask who is coming with you.',
+        },
+        tip: { ar: 'قطعة واحدة لوحدها مش هجوم، دي تهديد.', en: 'One piece alone is a threat, not an attack.' },
+      },
+      {
+        title: { ar: 'افتح خط على الملك', en: 'open a line to the king' },
+        body: {
+          ar: 'لو ملكه متحصّن ورا بيادقه، البيادق دي هي السور. ضربة بيدق أو تضحية قطعة بتفتح الخط، وبعدها القطع بتوصل.',
+          en: 'If his king sits behind its pawns, those pawns are the wall. A pawn break or a sacrifice opens the line, and then the pieces arrive.',
+        },
+        tip: { ar: 'السور اللي بيتفتح مرة، بيفضل مفتوح.', en: 'A wall you break once stays broken.' },
+      },
+      {
+        title: { ar: 'التضحية بتحسب', en: 'sacrifice with a reason' },
+        body: {
+          ar: 'التضحية مش شجاعة، دي حساب: بتدي قطعة وتاخد ملك. لو مش شايف الكش مات في الآخر، مترميش حاجة.',
+          en: 'A sacrifice is arithmetic, not bravery: you give a piece and take the king. If you cannot see the mate at the end, do not throw anything away.',
+        },
+        tip: { ar: 'لو الحساب مش مظبوط، التضحية غلطة غالية.', en: 'If the count is off, a sacrifice is an expensive mistake.' },
+      },
+    ],
+  },
+  {
+    id: 'defense',
+    level: 2,
+    title: { ar: 'الدفاع', en: 'defence' },
+    sub: { ar: 'تشوف الخطر قبل ما ييجي', en: 'seeing it coming' },
+    lessons: [
+      {
+        title: { ar: 'شوف هو بيهدد إيه', en: 'what is he threatening?' },
+        body: {
+          ar: 'قبل كل نقلة بتاعتك، بص على آخر نقلة بتاعته واسأل: هو بيهدد إيه دلوقتي؟ الإجابة دي بتحدد نقلتك.',
+          en: 'Before every move of yours, look at his last one and ask what it threatens. That answer decides your move.',
+        },
+        tip: { ar: 'اللي بيحسب نقلته بس، بيخسر.', en: 'The player who only counts his own moves loses.' },
+      },
+      {
+        title: { ar: 'دافع بالقطع مش بالخوف', en: 'defend with pieces' },
+        body: {
+          ar: 'الدفاع مش بيادق قدام الملك وبس. قطعة بتحمي مربع ضعيف أحسن من بيدق بيتحرك ويخلي مكانه فاضي.',
+          en: 'Defence is not only pawns in front of the king. A piece covering the weak square beats a pawn that moves and leaves a hole.',
+        },
+        tip: { ar: 'المربع الضعيف اللي محدش بيحميه، هو اللي بيتضرب.', en: 'The square nobody guards is the one that gets hit.' },
+      },
+      {
+        title: { ar: 'وانت كسبان، بدّل', en: 'when ahead, trade' },
+        body: {
+          ar: 'لو انت كسبان قطعة، كل تبديل بيقرّبك من الفوز. لو انت خسران، دوّر على تعقيد البورد مش على التبديل.',
+          en: 'If you are a piece up, every trade brings the win closer. If you are down, look to complicate, not to trade.',
+        },
+        tip: { ar: 'القطع الأقل على البورد، الحساب أسهل.', en: 'Fewer pieces on the board means easier counting.' },
+      },
+    ],
+  },
+  {
+    id: 'mate',
+    level: 1,
+    title: { ar: 'كش مات', en: 'checkmate' },
+    sub: { ar: 'أنماط بتخلص الجيم', en: 'the patterns that end games' },
+    lessons: [
+      {
+        title: { ar: 'كش مات في نقلة', en: 'mate in one' },
+        body: {
+          ar: 'قبل أي حاجة، بص: هو الملك عنده مربع يهرب فيه؟ لو مفيش، ونقلتك بتقفل آخر مربع، دي كش مات.',
+          en: 'Before anything else, look: does his king have a square to run to? If not, and your move shuts the last one, that is mate.',
+        },
+        tip: { ar: 'الكش مش مات. المربع اللي بيقفل، هو اللي بيكسب.', en: 'Check is not mate. The square you close is what wins.' },
+      },
+      {
+        title: { ar: 'مات الصف الأخير', en: 'the back-rank mate' },
+        body: {
+          ar: 'ملك محصور ورا بيادقه، ورخ بيدخل من الصف الأخير: أشهر مات في الشطرنج. دايماً سيب مربع للملك بتاعك.',
+          en: 'A king stuck behind its own pawns and a rook arriving on the back rank: the most common mate there is. Always leave your own king a square.',
+        },
+        tip: { ar: 'بيدق واحد متحرك بيفتح الباب.', en: 'One pawn moved forward opens the door.' },
+      },
+      {
+        title: { ar: 'الملك والوزير', en: 'king and queen' },
+        body: {
+          ar: 'لو انت لوحدك مع الوزير والملك، قرّب ملكك الأول، وبعدين ادفع ملكه للجنب بالوزير. الوزير لوحده بيعمل كش ومش بيعمل مات.',
+          en: 'With only a queen and king, walk your king up first, then drive his king to the edge with the queen. The queen alone gives checks, not mate.',
+        },
+        tip: { ar: 'الوزير بيدفع، الملك بيقفل.', en: 'The queen pushes; the king closes.' },
+      },
+    ],
+  },
+  {
+    id: 'endgame',
+    level: 2,
+    title: { ar: 'النهايات', en: 'the endgame' },
+    sub: { ar: 'لما البورد يفضى', en: 'when the board empties' },
+    lessons: [
+      {
+        title: { ar: 'الملك بيشتغل', en: 'the king goes to work' },
+        body: {
+          ar: 'في النهاية الملك مش بيتخبى، ده بيطلع يشتغل. ملك في الوسط أقوى من ملك قاعد في بيته.',
+          en: 'In the endgame the king is not hiding, it is working. A king in the middle is stronger than a king at home.',
+        },
+        tip: { ar: 'كل نقلة ملك قريبة من الوسط بتفرق.', en: 'Every step the king takes towards the middle counts.' },
+      },
+      {
+        title: { ar: 'البيدق اللي بيترقّى', en: 'the pawn that promotes' },
+        body: {
+          ar: 'بيدق واحد حر بيوصل آخر البورد ويبقى وزير. ادفعه، وملكك يمشي قدامه يفتح له الطريق.',
+          en: 'One free pawn reaching the far end becomes a queen. Push it, and walk your king in front to clear the road.',
+        },
+        tip: { ar: 'البيدق اللي بيقف قدامه ملك لوحده، بيقف.', en: 'A pawn facing a king alone goes nowhere.' },
+      },
+      {
+        title: { ar: 'التعادل مش خسارة', en: 'a draw is not a loss' },
+        body: {
+          ar: 'لو انت خسران قطعة، التعادل نتيجة حلوة. لو انت كسبان، خلي بالك: البيدق الزيادة في الجناب مش بيكسب.',
+          en: 'If you are a piece down, a draw is a good result. If you are ahead, be careful: an extra rook pawn does not win on its own.',
+        },
+        tip: { ar: 'الملك قدام البيدق = تعادل.', en: 'King in front of the pawn means a draw.' },
+      },
+    ],
+  },
+  {
+    id: 'tactics',
+    level: 3,
+    title: { ar: 'التكتيك', en: 'tactics' },
+    sub: { ar: 'الضربات اللي بتكسب قطع', en: 'the blows that win material' },
+    lessons: [
+      {
+        title: { ar: 'الشوكة', en: 'the fork' },
+        body: {
+          ar: 'قطعة واحدة بتهدد حاجتين في نفس الوقت. الحصان أشطر واحد في ده: بيضرب الملك والوزير في نقلة واحدة.',
+          en: 'One piece attacks two things at once. The knight is best at it: it can hit a king and a queen on the same move.',
+        },
+        tip: { ar: 'قبل كل نقلة، دوّر على شوكة.', en: 'Before every move, look for a fork.' },
+      },
+      {
+        title: { ar: 'التثبيت', en: 'the pin' },
+        body: {
+          ar: 'قطعة قدام حاجة أغلى منها مش قادرة تتحرك: لو اتحركت هتاخد اللي وراها. الرخ والفيل والوزير بيعملوا التثبيت على الخطوط.',
+          en: 'A piece in front of something more valuable cannot really move: if it does, you take what was behind it. Rooks, bishops and queens pin along lines.',
+        },
+        tip: { ar: 'ثبّتها، وبعدين كبّر الضغط عليها.', en: 'Pin it, then pile on it.' },
+      },
+      {
+        title: { ar: 'الهجوم المكشوف', en: 'the discovered attack' },
+        body: {
+          ar: 'قطعة بتتحرك، والقطعة اللي وراها بتفتح على الملك أو الوزير. الحركة واحدة، والتهديد اتنين.',
+          en: 'One piece steps aside and the piece behind it opens up on the king or the queen. One move, two threats.',
+        },
+        tip: { ar: 'اسأل دايماً: لو القطعة دي اتحركت، مين هيفتح؟', en: 'Always ask: if this piece moves, what opens up?' },
+      },
+    ],
+  },
+];
+
+export const STAGE_COUNT = CURRICULUM.length;
+export const LESSONS_PER_UNIT = 3;
+
 export function unitOf(index) {
-  const area = AREAS[index] || AREAS[0];
+  const stage = CURRICULUM[index] || CURRICULUM[0];
   const lang = getLang();
   return {
     id: `u${index + 1}`,
     index,
-    title: area.title[lang] || area.title.en,
-    level: UNIT_LEVEL[index] || 1,
+    title: stage.title[lang] || stage.title.en,
+    sub: stage.sub ? stage.sub[lang] || stage.sub.en : '',
+    level: stage.level || 1,
   };
 }
 
@@ -191,9 +433,10 @@ export function nodeId(unitIndex, lessonIndex) {
   return `u${unitIndex + 1}l${lessonIndex + 1}`;
 }
 
-/** The puzzles one lesson uses: the unit's level, unsolved first, never repeating inside a lesson. */
+/** The puzzles one lesson uses: the stage's level, unsolved first, never repeating inside a lesson. */
 export function lessonPuzzles(unitIndex, lessonIndex, solved = new Set()) {
-  const level = UNIT_LEVEL[unitIndex] || 1;
+  const stage = CURRICULUM[unitIndex] || CURRICULUM[0];
+  const level = stage.level || 1;
   const pool = PUZZLES.filter((p) => p.level === level);
   if (!pool.length) return [];
   const fresh = pool.filter((p) => !solved.has(p.id));
@@ -205,14 +448,20 @@ export function lessonPuzzles(unitIndex, lessonIndex, solved = new Set()) {
   return picks;
 }
 
-/** The steps of one lesson: one idea explained, then four positions, two by tap and two by choice. */
+/** The steps of one lesson: the idea in Eslam's bubble, then the drills, then the positions. */
 export function lessonSteps(unitIndex, lessonIndex, solved = new Set()) {
-  const area = AREAS[unitIndex] || AREAS[0];
-  const ideas = lessonsFor(area.id);
-  const idea = ideas[lessonIndex % ideas.length];
+  const stage = CURRICULUM[unitIndex] || CURRICULUM[0];
+  const lesson = stage.lessons[lessonIndex % stage.lessons.length];
   const lang = getLang();
-  const text = idea ? lessonText(idea, lang) : { title: '', body: '', tip: '' };
-  const steps = [{ kind: 'concept', title: text.title, body: text.body, tip: text.tip }];
+  const steps = [{
+    kind: 'concept',
+    title: lesson.title[lang] || lesson.title.en,
+    body: lesson.body[lang] || lesson.body.en,
+    tip: lesson.tip ? lesson.tip[lang] || lesson.tip.en : '',
+  }];
+  for (const drill of lesson.drills || []) {
+    steps.push({ kind: 'reach', fen: drill.fen, why: drill.why ? drill.why[lang] || drill.why.en : '' });
+  }
   const puzzles = lessonPuzzles(unitIndex, lessonIndex, solved);
   puzzles.forEach((p, i) => {
     steps.push({ kind: i % 2 === 1 ? 'choice' : 'board', puzzle: p });
@@ -230,12 +479,12 @@ export function isUnlocked(unitIndex, lessonIndex) {
 }
 
 function firstOpenNode() {
-  for (let u = 0; u < AREAS.length; u++) {
+  for (let u = 0; u < STAGE_COUNT; u++) {
     for (let l = 0; l < LESSONS_PER_UNIT; l++) {
       if (!P.done[nodeId(u, l)]) return { unit: u, lesson: l };
     }
   }
-  return { unit: AREAS.length - 1, lesson: LESSONS_PER_UNIT - 1 };
+  return { unit: STAGE_COUNT - 1, lesson: LESSONS_PER_UNIT - 1 };
 }
 
 /* -------------------------------------------------------------------- path */
@@ -245,7 +494,7 @@ let pathHost = null;
 
 function pathHTML() {
   const open = firstOpenNode();
-  const units = AREAS.map((area, u) => {
+  const units = CURRICULUM.map((stage, u) => {
     const unit = unitOf(u);
     const nodes = [];
     for (let l = 0; l < LESSONS_PER_UNIT; l++) {
@@ -271,7 +520,7 @@ function pathHTML() {
         <header class="duo-unit-head">
           <span class="duo-unit-tag">${escapeHtml(t('duo.unit', { n: u + 1 }))}</span>
           <b class="duo-unit-title">${escapeHtml(unit.title)}</b>
-          <span class="duo-unit-sub">${escapeHtml(t(`duo.level${unit.level}`))}</span>
+          <span class="duo-unit-sub">${escapeHtml(unit.sub || t(`duo.level${unit.level}`))}</span>
         </header>
         <div class="duo-nodes">${nodes.join('')}</div>
       </section>`;
@@ -399,18 +648,18 @@ function choiceOptions(puzzle) {
   return out;
 }
 
-function boardHTML(puzzle, showMove) {
-  let grid = fenBoard(puzzle.fen);
+function boardHTML(fen, puzzle, showMove) {
+  let grid = fenBoard(fen);
   if (showMove && L.answer && L.answer.from) {
     try {
-      const g2 = new Chess(puzzle.fen);
+      const g2 = new Chess(fen);
       g2.move({ from: L.answer.from, to: L.answer.to, promotion: 'q' });
       grid = fenBoard(g2.fen());
     } catch {
       /* a move chess.js refuses is simply not shown on the board */
     }
   }
-  const game = new Chess(puzzle.fen);
+  const game = new Chess(fen);
   const targets = L.sel ? game.moves({ square: L.sel, verbose: true }).map((m) => m.to) : [];
   let cells = '';
   for (let r = 0; r < 8; r++) {
@@ -423,13 +672,12 @@ function boardHTML(puzzle, showMove) {
         L.sel === square ? 'sel' : '',
         targets.includes(square) ? 'target' : '',
         L.answer && (square === L.answer.from || square === L.answer.to) ? 'moved' : '',
-        L.checked === 'ok' && square === puzzle.to ? 'right' : '',
-        L.checked === 'bad' && square === puzzle.to ? 'right' : '',
+        L.checked && puzzle && square === puzzle.to ? 'right' : '',
       ].filter(Boolean).join(' ');
       cells += `<button type="button" class="${cls}" data-square="${square}">${piece ? pieceImg(piece.type, piece.color) : ''}</button>`;
     }
   }
-  const arrow = L.hint || L.checked ? arrowSVG(puzzle.from, puzzle.to) : '';
+  const arrow = puzzle && (L.hint || L.checked) ? arrowSVG(puzzle.from, puzzle.to) : '';
   return `<div class="duo-board" role="grid" aria-label="${escapeHtml(t('duo.board'))}">${cells}${arrow}</div>`;
 }
 
@@ -470,8 +718,15 @@ function choicesHTML(options) {
     .join('')}</div>`;
 }
 
+function stepFen(s) {
+  return s.puzzle ? s.puzzle.fen : s.fen || '';
+}
+
 function bubbleText(s) {
   if (s.kind === 'concept') return s.body || '';
+  if (s.kind === 'reach') {
+    return L.hint ? t('duo.reachHint') : t('duo.reachTurn');
+  }
   const p = s.puzzle;
   if (L.hint) return t(`pz.hint${p.theme ? p.theme[0].toUpperCase() + p.theme.slice(1) : 'Any'}`);
   return t('duo.turnHint');
@@ -483,17 +738,19 @@ function bodyHTML(s) {
     return s.tip ? `<p class="duo-note">${highlight(s.tip)}</p>` : '';
   }
   if (s.kind === 'choice') return choicesHTML(L.options);
-  return boardHTML(s.puzzle, true);
+  return boardHTML(stepFen(s), s.puzzle, true);
 }
 
 function promptText(s) {
   if (s.kind === 'concept') return s.title || t('duo.promptConcept');
   if (s.kind === 'choice') return t('duo.promptChoose');
+  if (s.kind === 'reach') return t('duo.promptMove');
   return t('duo.promptPuzzle');
 }
 
 function tagText(s) {
-  return s.kind === 'concept' ? t('duo.newConcept') : t('duo.puzzleTag');
+  if (s.kind === 'concept') return t('duo.newConcept');
+  return s.kind === 'reach' ? t('duo.drillTag') : t('duo.puzzleTag');
 }
 
 function canContinue() {
@@ -516,10 +773,10 @@ function lessonHTML() {
         <span class="duo-sheet-ic">${right ? icon('check') : '✕'}</span>
         <div>
           <b class="duo-sheet-title">${escapeHtml(right ? t('duo.correct') : t('duo.wrongTitle'))}</b>
-          <p class="duo-sheet-sub">${right ? '' : escapeHtml(t('duo.solution', { move: sanOf(s.puzzle) }))}</p>
+          <p class="duo-sheet-sub">${right || !s.puzzle ? '' : escapeHtml(t('duo.solution', { move: sanOf(s.puzzle) }))}</p>
         </div>
       </div>
-      <p class="duo-sheet-why">${highlight(s.puzzle.text[getLang()] || s.puzzle.text.en)}</p>
+      <p class="duo-sheet-why">${highlight(s.puzzle ? s.puzzle.text[getLang()] || s.puzzle.text.en : s.why || '')}</p>
       <button type="button" class="duo-main ${right ? 'ok' : 'bad'}" data-act="next">${escapeHtml(t('duo.continue'))}</button>
     </div>` : '';
   return `
@@ -603,10 +860,10 @@ function bindLesson() {
 
 function tapSquare(square) {
   const s = step();
-  if (!s || s.kind !== 'board' || L.checked) return;
+  if (!s || (s.kind !== 'board' && s.kind !== 'reach') || L.checked) return;
   let game;
   try {
-    game = new Chess(s.puzzle.fen);
+    game = new Chess(stepFen(s));
   } catch {
     return;
   }
@@ -660,9 +917,17 @@ function onMain() {
     return;
   }
   if (!L.answer) return;
-  const ok = s.kind === 'choice'
-    ? !!L.answer.right
-    : L.answer.from === s.puzzle.from && L.answer.to === s.puzzle.to;
+  let ok;
+  if (s.kind === 'choice') ok = !!L.answer.right;
+  else if (s.kind === 'reach') {
+    // any legal move of the piece is the right answer here: the drill is the
+    // movement itself, not one winning move
+    try {
+      ok = new Chess(stepFen(s)).moves({ square: L.answer.from, verbose: true }).some((m) => m.to === L.answer.to);
+    } catch {
+      ok = false;
+    }
+  } else ok = L.answer.from === s.puzzle.from && L.answer.to === s.puzzle.to;
   L.checked = ok ? 'ok' : 'bad';
   if (ok) {
     L.right += 1;
