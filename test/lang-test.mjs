@@ -136,32 +136,30 @@ async function main() {
   ok(/knight/i.test(why.en), 'and in English when English is chosen', why.en);
   ok(why.illegal === '', 'an illegal move gets no explanation', why.illegal);
 
-  // ---- the curriculum sheet, in Arabic, from the home card
+  // ---- the lesson path, in Arabic, from the home tab
   await page.click('#leaveBtn');
   await page.waitForSelector('#home.active', { timeout: 8000 });
   await page.evaluate(() => window.__cb.openTab('learn'));
-  await page.click('#learnBtn');
-  await page.waitForSelector('#learn:not([hidden])', { timeout: 6000 });
+  await page.waitForSelector('#duoPath .duo-node', { timeout: 6000 });
   const learn = await page.evaluate(() => {
-    const areas = [...document.querySelectorAll('#learnBody .learn-area-head')].map((e) => e.textContent.trim());
-    const cards = [...document.querySelectorAll('#learnBody .learn-card')];
+    const units = [...document.querySelectorAll('#duoPath .duo-unit-title')].map((e) => e.textContent.trim());
+    const nodes = [...document.querySelectorAll('#duoPath .duo-node')];
     return {
-      areas,
-      cards: cards.length,
-      arabicCards: cards.filter((c) => /[\u0600-\u06FF]/.test(c.textContent)).length,
-      first: cards[0] ? cards[0].querySelector('h3').textContent.trim() : '',
-      dir: document.querySelector('#learnBody').dir,
+      units,
+      nodes: nodes.length,
+      start: document.querySelector('.duo-start')?.textContent || '',
+      prompt: document.querySelector('.duo-sub')?.textContent || '',
+      dir: document.querySelector('#duoPath').getAttribute('dir'),
       overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
     };
   });
-  ok(learn.areas.length === 3 && learn.areas.every((a) => /[\u0600-\u06FF]/.test(a)), 'the curriculum has its three areas in Arabic', learn.areas);
-  ok(learn.cards >= 9 && learn.arabicCards === learn.cards, 'every lesson card is in Arabic', learn);
-  ok(learn.dir === 'rtl', 'and the sheet reads right to left', learn.dir);
-  ok(learn.overflow === true, 'the sheet fits a 390px phone', learn.overflow);
+  ok(learn.units.length === 7 && learn.units.every((a) => /[\u0600-\u06FF]/.test(a)), 'the path has its seven stages in Arabic', learn.units);
+  ok(learn.nodes === 21, 'and twenty-one lessons on it', learn.nodes);
+  ok(/ابدأ/.test(learn.start), 'the open lesson is labelled in Arabic', learn.start);
+  ok(/اتحلّت/.test(learn.prompt), 'the solved count is in Arabic too', learn.prompt);
+  ok(learn.dir === 'rtl', 'and the path reads right to left', learn.dir);
+  ok(learn.overflow === true, 'the path fits a 390px phone', learn.overflow);
   await page.screenshot({ path: `${SHOTS}/42-arabic-learn.png` });
-  await page.click('#learnClose');
-  await page.waitForFunction(() => document.querySelector('#learn').hidden === true, { timeout: 4000 });
-  ok(true, 'and it closes again');
 
   // back into a room for the reload check below
   await page.evaluate(() => window.__cb.openTab('play'));
