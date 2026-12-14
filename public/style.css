@@ -1475,14 +1475,15 @@ input::placeholder {
 .chat-panel {
   display: flex;
   flex-direction: column;
-  min-height: 168px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .chat-log {
   padding: 10px 13px;
   overflow-y: auto;
-  max-height: 190px;
-  min-height: 96px;
+  max-height: 150px;
+  min-height: 72px;
   font-size: 13.5px;
   line-height: 1.45;
   display: flex;
@@ -1497,7 +1498,7 @@ input::placeholder {
 .chat-log .who {
   color: var(--accent-strong);
   font-weight: 650;
-  margin-right: 5px;
+  margin-inline-end: 6px;
 }
 
 .chat-log .msg.me .who {
@@ -1593,7 +1594,8 @@ input::placeholder {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 26px;
+  top: max(14px, env(safe-area-inset-top));
+  bottom: auto;
   transform: translateX(-50%);
   background: var(--panel);
   border: 1px solid var(--panel-line);
@@ -2266,16 +2268,18 @@ input::placeholder {
 }
 .quick-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 9px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.quick-row::-webkit-scrollbar {
-  display: none;
+  padding: 8px 9px;
+  border-top: 1px solid var(--panel-line);
+  min-width: 0;
 }
 .quick {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid var(--panel-line);
