@@ -555,6 +555,8 @@ function roomState(room, session) {
     },
     teacher: room.teacher || null,
     draw: room.draw || { w: false, b: false },
+    review: room.teacher ? room.review || [] : [],
+    grades: room.teacher ? room.grades || null : null,
     takeback: room.takeback || { w: false, b: false },
     rematch: room.rematch,
     chat: room.chat.slice(-60),
@@ -769,6 +771,20 @@ function scheduleTeacherComment(room, { fenBefore, mv }) {
         mateAgainst,
       });
       room.chat.push({ name: 'engineer-teacher', nameKey: 'teacher.name', teacher: true, ...comment });
+      // What he will want to say again at the end: the moves that cost
+      // something, and how the game went overall.
+      room.grades = room.grades || { good: 0, fine: 0, inaccuracy: 0, mistake: 0 };
+      if (room.grades[comment.grade] !== undefined) room.grades[comment.grade] += 1;
+      if (comment.grade === 'inaccuracy' || comment.grade === 'mistake') {
+        room.review = room.review || [];
+        room.review.push({
+          n: Math.ceil(room.moves.length / 2),
+          san: comment.san,
+          best: comment.best,
+          grade: comment.grade,
+          reason: comment.reason,
+        });
+      }
       if (room.chat.length > 200) room.chat = room.chat.slice(-200);
       broadcast(room);
     } catch (err) {

@@ -111,6 +111,16 @@ if (notBest) {
   ok(!/best|mistake|fine/i.test(notBest.reason), 'the reason is a key, not English prose', notBest.reason);
 }
 
+// ---- and he keeps the notes for a review at the end
+const notes = await call('GET', `/api/rooms/${code}`);
+ok(notes.data.grades && notes.data.grades.inaccuracy + notes.data.grades.mistake >= 1, 'he counts the moves that needed work', notes.data.grades);
+ok(Array.isArray(notes.data.review) && notes.data.review.length >= 1, 'and keeps the list for the end of the game', notes.data.review);
+if (notes.data.review && notes.data.review[0]) {
+  const first = notes.data.review[0];
+  ok(typeof first.n === 'number' && first.san && first.best, 'each note names the move and the better one', first);
+  ok(typeof first.reason === 'string' && !/ /.test(first.reason), 'with a reason key the interface can say', first.reason);
+}
+
 // ---- the teacher is not a normal opponent: he cannot be asked for a hint
 const hint = await call('POST', `/api/rooms/${code}/hint`, {});
 ok(hint.status === 403 || hint.status === 200, 'the room still answers the hint route as before', hint.status);

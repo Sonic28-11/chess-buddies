@@ -1728,6 +1728,25 @@ function cheerFor(r) {
   return S.cheer;
 }
 
+/** Eslam's short review of the game, under the result. */
+function reviewBlock(r) {
+  if (!r.teacher || !r.grades) return '';
+  const moves = ['good', 'fine', 'inaccuracy', 'mistake'].reduce((n, k) => n + (r.grades[k] || 0), 0);
+  const bad = (r.grades.inaccuracy || 0) + (r.grades.mistake || 0);
+  const lines = (r.review || []).slice(0, 4).map((m) => {
+    const why = t(`teacher.why.${m.reason || 'general'}`);
+    return `<li>${t('review.line', { n: m.n, san: m.san, best: m.best || m.san })}<span class="review-why">${why}</span></li>`;
+  });
+  const rest = (r.review || []).length - lines.length;
+  const more = rest > 0 ? `<li class="review-more">${t('review.more', { n: rest })}</li>` : '';
+  const head = bad === 0 ? t('review.clean') : t('review.count', { bad, total: moves });
+  return `<div class="review" dir="${getLang() === 'ar' ? 'rtl' : 'ltr'}">
+    <div class="review-head">${t('review.title')}</div>
+    <div class="review-sum">${head}</div>
+    ${lines.length ? `<ul class="review-list">${lines.join('')}${more}</ul>` : ''}
+  </div>`;
+}
+
 function renderOverlay(r) {
   const el = $('#boardOverlay');
   if (r.status === 'waiting') {
@@ -1766,12 +1785,14 @@ function renderOverlay(r) {
     sub = res.reason || '';
   }
   const cheer = cheerFor(r);
+  const review = reviewBlock(r);
   const seated = r.you.color === 'w' || r.you.color === 'b';
   const asked = !!(r.rematch && r.rematch[r.you.color]);
   el.innerHTML = `<div class="overlay-inner">
     <div class="big">${title}</div>
     <div class="verdict">${sub}</div>
     <p class="cheer" dir="${getLang() === 'ar' ? 'rtl' : 'ltr'}">${cheer}</p>
+    ${review}
     <div class="overlay-actions">
       ${
         seated
