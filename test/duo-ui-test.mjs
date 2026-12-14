@@ -82,9 +82,9 @@ const pathState = await page.evaluate(() => ({
   overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
   glyphBoxes: [...document.querySelectorAll('#duoPath')].some((e) => /\uFFFD|\u25A1/.test(e.textContent)),
 }));
-ok(pathState.nodes === 12, 'the path has twelve lessons', pathState.nodes);
-ok(pathState.units.length === 3 && pathState.units.every((u) => /[\u0600-\u06FF]/.test(u)), 'three units, named in Arabic', pathState.units);
-ok(pathState.current === 1 && pathState.locked === 11, 'one lesson is open and the rest are locked', pathState);
+ok(pathState.nodes === 21, 'the path has twenty-one lessons', pathState.nodes);
+ok(pathState.units.length === 7 && pathState.units.every((u) => /[\u0600-\u06FF]/.test(u)), 'seven stages, named in Arabic', pathState.units);
+ok(pathState.current === 1 && pathState.locked === 20, 'one lesson is open and the rest are locked', pathState);
 ok(/ابدأ/.test(pathState.start) && /\+10 XP/.test(pathState.start), 'the open lesson says what starting pays', pathState.start);
 ok(pathState.hud.length === 3 && pathState.hud.some((c) => /∞/.test(c)), 'the header carries the streak, the XP and unlimited hearts', pathState.hud);
 ok(/288/.test(pathState.solved), 'and how much of the tactics set is solved', pathState.solved);
@@ -135,17 +135,58 @@ await page.screenshot({ path: `${SHOTS}/02-concept.png` });
 
 await page.click('[data-act="main"]');
 await sleep(400);
-const boardStep = await page.evaluate(() => ({
+const drill = await page.evaluate(() => ({
   prompt: document.querySelector('.duo-prompt')?.textContent.trim() || '',
+  tag: document.querySelector('.duo-tag')?.textContent.replace(/\s+/g, ' ').trim() || '',
   squares: document.querySelectorAll('.duo-sq').length,
   pieces: document.querySelectorAll('.duo-sq img').length,
   disabled: document.querySelector('.duo-main')?.disabled,
   bar: document.querySelector('.duo-bar span')?.style.width,
 }));
-ok(boardStep.squares === 64 && boardStep.pieces > 2, 'a puzzle step puts a real board on the screen', boardStep);
-ok(/قم بحل اللغز/.test(boardStep.prompt), 'and asks for the move in the same words as the reference', boardStep.prompt);
-ok(boardStep.disabled === true, 'continue stays grey until a move is chosen', boardStep.disabled);
-await page.screenshot({ path: `${SHOTS}/03-board.png` });
+ok(drill.squares === 64 && drill.pieces >= 1, 'the basics stage opens with a board and one piece to move', drill);
+ok(/حرّك القطعة/.test(drill.prompt) && /تمرين/.test(drill.tag), 'it is a movement drill, not a tactic', drill);
+ok(drill.disabled === true, 'continue stays grey until the piece has moved', drill.disabled);
+await page.screenshot({ path: `${SHOTS}/03-drill.png` });
+
+// hint bulb explains what the drill wants
+await page.click('[data-act="hint"]');
+await sleep(250);
+const drillHint = await page.evaluate(() => document.querySelector('.duo-bubble')?.textContent.trim() || '');
+ok(/المربعات المضيئة/.test(drillHint), 'the bulb explains the drill in words', drillHint);
+await page.screenshot({ path: `${SHOTS}/04-hint.png` });
+
+// move the piece to a square it can reach
+const pieceSquare = await page.evaluate(() => {
+  const white = [...document.querySelectorAll('.duo-sq img')].find((i) => (i.getAttribute('src') || '').includes('/w'));
+  return white ? white.closest('.duo-sq').dataset.square : '';
+});
+await page.click(`.duo-sq[data-square="${pieceSquare}"]`);
+await sleep(200);
+const reachTargets = await page.evaluate(() => [...document.querySelectorAll('.duo-sq.target')].map((c) => c.dataset.square));
+ok(reachTargets.length > 0, 'tapping the piece lights the squares it can reach', reachTargets.slice(0, 4));
+await page.click(`.duo-sq[data-square="${reachTargets[0]}"]`);
+await sleep(200);
+await page.click('[data-act="main"]');
+await sleep(450);
+const drillDone = await page.evaluate(() => ({
+  sheet: document.querySelector('.duo-sheet')?.dataset.state,
+  title: document.querySelector('.duo-sheet-title')?.textContent.trim(),
+  why: document.querySelector('.duo-sheet-why')?.textContent.trim() || '',
+}));
+ok(drillDone.sheet === 'ok' && /دي هي/.test(drillDone.title), 'any square the piece can reach counts as right', drillDone);
+ok(/[\u0600-\u06FF]/.test(drillDone.why) && drillDone.why.length > 12, 'and Eslam says how that piece travels', drillDone.why);
+await page.screenshot({ path: `${SHOTS}/05-drill-right.png` });
+
+// ---- the tactics that follow
+await page.click('.duo-sheet [data-act="next"]');
+await sleep(400);
+const boardStep = await page.evaluate(() => ({
+  prompt: document.querySelector('.duo-prompt')?.textContent.trim() || '',
+  squares: document.querySelectorAll('.duo-sq').length,
+  disabled: document.querySelector('.duo-main')?.disabled,
+  bar: document.querySelector('.duo-bar span')?.style.width,
+}));
+ok(/قم بحل اللغز/.test(boardStep.prompt), 'then a real position asks for the move', boardStep.prompt);
 
 // hint bulb draws the move
 await page.click('[data-act="hint"]');
