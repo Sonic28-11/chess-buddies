@@ -239,7 +239,7 @@ function archiveGame(room, sides, res) {
       moves,
       result: { winner: res.winner || null, reason: res.reason || null },
       timeControl: room.timeControl ? { minutes: room.timeControl.minutes, inc: room.timeControl.inc || 0 } : null,
-      teacher: room.teacher ? { review: room.review || [], grades: room.grades || null } : null,
+      teacher: room.teacher || room.coach ? { review: room.review || [], grades: room.grades || null } : null,
     };
     if (!side.account.games) side.account.games = [];
     side.account.games.unshift(entry);
@@ -735,9 +735,10 @@ function roomState(room, session) {
         : null,
     },
     teacher: room.teacher || null,
+    coach: !!room.coach,
     draw: room.draw || { w: false, b: false },
-    review: room.teacher ? room.review || [] : [],
-    grades: room.teacher ? room.grades || null : null,
+    review: room.teacher || room.coach ? room.review || [] : [],
+    grades: room.teacher || room.coach ? room.grades || null : null,
     takeback: room.takeback || { w: false, b: false },
     rematch: room.rematch,
     chat: room.chat.slice(-60),
@@ -1589,6 +1590,10 @@ async function handleApi(req, res, url) {
     });
     room.players[myColor] = { id: session.id, name: session.name };
     room.players[other(myColor)] = { id: `bot:${bot.name}`, name: bot.name, bot: level };
+    // Eslam stands beside the board in every game against the computer too,
+    // but this is not the lesson: no end-of-game report, just his voice.
+    room.coach = true;
+    room.coachSeat = myColor;
     rememberRoom(session, code);
     rooms.set(code, room);
     clockStart(room);
@@ -1738,6 +1743,7 @@ async function handleApi(req, res, url) {
     if (!mv) return json(res, 400, { error: 'illegal move' });
     applyMove(room, mv);
     if (room.teacher && seat === room.teacher.human) scheduleTeacherComment(room, { fenBefore, mv });
+    if (room.coach && seat === room.coachSeat) scheduleTeacherComment(room, { fenBefore, mv });
     scheduleBotMove(room);
     return json(res, 200, roomState(room, session));
   }

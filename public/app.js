@@ -1806,33 +1806,47 @@ function renderMoves(r) {
 const TEACHER_AVATAR = '/teacher-avatar.png';
 
 /** What the teacher says, in the language on screen. */
-function teacherText(m) {
+// A small joke, picked from the move itself so it does not change on a repaint
+// and does not repeat for the same move.
+function jokeFor(grade, san, name) {
+  const pool = grade === 'mistake' ? 3 : grade === 'inaccuracy' ? 2 : 0;
+  if (!pool) return '';
+  let sum = 0;
+  for (const ch of String(san || '')) sum += ch.charCodeAt(0);
+  const which = (sum % pool) + 1;
+  return t(`teacher.joke.${grade}.${which}`, { name });
+}
+
+function teacherText(m, who) {
   if (!m || !m.kind) return '';
   if (m.kind === 'hello') return t('teacher.hello');
   const why = t(`teacher.why.${m.reason || 'general'}`);
   const best = m.best || null;
+  const name = who || '';
   if (m.grade === 'good') return `${t('teacher.good', { san: m.san })} ${why}`;
   if (m.grade === 'fine') {
     return `${t(best ? 'teacher.fine' : 'teacher.fineNoBest', { san: m.san, best })} ${why}`;
   }
-  if (m.grade === 'inaccuracy') {
-    return `${t(best ? 'teacher.inaccuracy' : 'teacher.inaccuracyNoBest', { san: m.san, best })} ${why}`;
-  }
-  return `${t(best ? 'teacher.mistake' : 'teacher.mistakeNoBest', { san: m.san, best })} ${why}`;
+  const joke = jokeFor(m.grade, m.san, name);
+  const core = m.grade === 'inaccuracy'
+    ? t(best ? 'teacher.inaccuracy' : 'teacher.inaccuracyNoBest', { san: m.san, best })
+    : t(best ? 'teacher.mistake' : 'teacher.mistakeNoBest', { san: m.san, best });
+  return `${joke ? joke + ' ' : ''}${core} ${why}`;
 }
 
 /** The last thing the teacher said, and his face, over the board. */
 function renderTeacher(r) {
   const strip = $('#teacherStrip');
   if (!strip) return;
-  const on = !!(r && r.teacher);
+  const on = !!(r && (r.teacher || r.coach));
   strip.hidden = !on;
   if (!on) return;
   const face = $('#teacherFace');
   if (face && face.getAttribute('src') !== TEACHER_AVATAR) face.setAttribute('src', TEACHER_AVATAR);
   const said = [...(r.chat || [])].reverse().find((m) => m.teacher);
   const line = $('#teacherLine');
-  if (line) line.textContent = said ? teacherText(said) : t('teacher.hello');
+  const mine = r.you && r.you.name ? r.you.name : '';
+  if (line) line.textContent = said ? teacherText(said, mine) : t('teacher.hello');
 }
 
 function renderChat(r) {
@@ -1870,7 +1884,8 @@ function renderChat(r) {
       who.textContent = t('teacher.name');
       d.appendChild(face);
       d.appendChild(who);
-      d.appendChild(document.createTextNode(teacherText(m)));
+      const mine = r.you && r.you.name ? r.you.name : '';
+      d.appendChild(document.createTextNode(teacherText(m, mine)));
       el.appendChild(d);
       continue;
     }
