@@ -692,7 +692,7 @@ function boardHTML(fen, puzzle, showMove) {
     }
   }
   const arrow = puzzle && (L.hint || L.checked) ? arrowSVG(puzzle.from, puzzle.to) : '';
-  return `<div class="duo-board" role="grid" aria-label="${escapeHtml(t('duo.board'))}">${cells}${arrow}${coordsHTML()}</div>`;
+  return `<div class="duo-board-wrap"><div class="duo-board" role="grid" aria-label="${escapeHtml(t('duo.board'))}">${cells}${arrow}</div>${coordsHTML()}</div>`;
 }
 
 /** Files along the bottom, ranks up the left, the way the room's board has them. */
@@ -700,8 +700,8 @@ function coordsHTML() {
   const files = 'abcdefgh';
   let out = '';
   for (let i = 0; i < 8; i += 1) {
-    out += `<span class="duo-cf" style="left:${i * 12.5}%">${files[i]}</span>`;
-    out += `<span class="duo-cr" style="top:${i * 12.5}%">${8 - i}</span>`;
+    out += `<span class="duo-cf" style="left:${(i + 0.5) * 12.5}%">${files[i]}</span>`;
+    out += `<span class="duo-cr" style="top:${(i + 0.5) * 12.5}%">${8 - i}</span>`;
   }
   return `<div class="duo-coords" aria-hidden="true">${out}</div>`;
 }
