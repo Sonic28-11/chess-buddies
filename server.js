@@ -1260,7 +1260,7 @@ async function handleApi(req, res, url) {
     const account = accounts.get(session.account);
     if (!account) return json(res, 401, { error: 'sign in first' });
     const node = String(body.node || '');
-    if (!/^u[1-3]l[1-4]$/.test(node)) return json(res, 400, { error: 'unknown lesson' });
+    if (!/^u[1-9]l[1-9]$/.test(node)) return json(res, 400, { error: 'unknown lesson' });
     if (!account.learn) account.learn = { xp: 0, streak: 0, lastDay: null, done: {} };
     const learn = account.learn;
     if (!learn.done) learn.done = {};
