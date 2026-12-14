@@ -318,6 +318,13 @@ async function boot() {
     e.preventDefault();
     sendChat();
   });
+  const quickRow = $('#quickRow');
+  if (quickRow) {
+    quickRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-quick]');
+      if (btn) sayQuick(btn.dataset.quick);
+    });
+  }
   $('#resignBtn').addEventListener('click', resign);
   $('#rematchBtn').addEventListener('click', rematch);
 
@@ -1587,6 +1594,8 @@ function renderTeacher(r) {
 
 function renderChat(r) {
   const el = $('#chatLog');
+  const panel = el.closest('.chat-panel');
+  if (panel) panel.classList.toggle('empty', !(r.chat && r.chat.length));
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   el.replaceChildren();
   for (const m of r.chat) {
@@ -1807,6 +1816,16 @@ function pickPromotion(color) {
     }
     box.hidden = false;
   });
+}
+
+async function sayQuick(key) {
+  if (!S.code) return;
+  const text = t(key);
+  try {
+    await api('POST', `/api/rooms/${S.code}/chat`, { text });
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 async function sendChat() {
