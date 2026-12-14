@@ -74,6 +74,10 @@ const EN = {
   'doc.title': 'Chess Club',
   'theme.club': 'club',
   'theme.marble': 'marble',
+  'theme.white': 'white',
+  'theme.dark': 'dark',
+  'theme.whiteTitle': 'white room',
+  'theme.darkTitle': 'dark room',
   'foot': 'no ads. your name and password are all it takes.',
 
   'room.room': 'room',
@@ -485,6 +489,10 @@ const AR = {
   'doc.title': 'نادي الشطرنج',
   'theme.club': 'النادي',
   'theme.marble': 'رخام',
+  'theme.white': 'أبيض',
+  'theme.dark': 'دارك',
+  'theme.whiteTitle': 'الغرفة البيضا',
+  'theme.darkTitle': 'الغرفة الداكنة',
   'foot': 'من غير إعلانات. اسمك وباسوردك وخلاص.',
 
   'room.room': 'غرفة',
@@ -919,4 +927,4 @@ export function errText(message) {
   const key = `err.${message}`;
   const table = STRINGS[lang] || STRINGS.en;
   return table[key] !== undefined ? table[key] : message;
-       }
+}
