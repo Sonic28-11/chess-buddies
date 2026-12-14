@@ -1002,8 +1002,8 @@ function noteQueen(r) {
     const m = r.moves[i];
     if (!m || m.capture !== 'q') continue;
     const other = m.color === 'w' ? 'b' : 'w';
-    const taker = (r.players[m.color] && r.players[m.color].name) || colorName(m.color);
-    const loser = (r.players[other] && r.players[other].name) || colorName(other);
+    const taker = playerName(r.players[m.color], colorName(m.color));
+    const loser = playerName(r.players[other], colorName(other));
     // Both browsers pick the same line, so the table laughs at the same joke.
     const seed = [...`${r.code}:${i}`].reduce((a, c) => a + c.charCodeAt(0), 0);
     showQueen(pickQueenLine(taker, loser, seed, getLang()));
@@ -1175,6 +1175,12 @@ function render() {
   renderOverlay(r);
 }
 
+/** A player's name the way the interface shows it. */
+function playerName(p, fallback) {
+  if (!p) return fallback;
+  return p.nameKey ? t(p.nameKey) : p.name;
+}
+
 function colorName(c) {
   return c === 'w' ? t('color.white') : t('color.black');
 }
@@ -1235,7 +1241,7 @@ function renderPlayers(r) {
 
 function fillCard(el, r, color, isMe) {
   const p = r.players[color];
-  el.querySelector('.pname').textContent = p ? (p.nameKey ? t(p.nameKey) : p.name) : t('card.waiting');
+  el.querySelector('.pname').textContent = p ? playerName(p, t('card.waiting')) : t('card.waiting');
   // the teacher's seat shows his face instead of the plain online dot
   const isTeacher = !!(p && p.nameKey === 'teacher.name');
   let face = el.querySelector('.pface');

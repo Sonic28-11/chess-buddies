@@ -51,7 +51,7 @@ const btn = await page.evaluate(() => {
   const b = document.querySelector('#teacherBtn');
   return b ? b.textContent.trim() : null;
 });
-ok(btn === 'العب مع المهندس', 'the home card offers a game with the teacher, in Arabic', btn);
+ok(btn === 'العب مع إسلام', 'the home card offers a game with the teacher, in Arabic', btn);
 
 await page.type('#nameInput', 'Talia');
 await page.type('#passInput', 'talia-pass-1');
@@ -80,11 +80,11 @@ const greeted = await page.evaluate(() => ({
   overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
 }));
 ok(greeted.strip && /[\u0600-\u06FF]/.test(greeted.line), 'he greets the player in Egyptian Arabic as soon as the game opens', greeted.line);
-ok(greeted.name === 'المهندس', 'and introduces himself by name', greeted.name);
+ok(greeted.name === 'إسلام', 'and introduces himself by name', greeted.name);
 ok(greeted.face.loaded && greeted.face.src === '/teacher-avatar.png', 'his own picture is drawn beside him', greeted.face);
 ok(greeted.seatFace && greeted.seatFace.loaded && greeted.seatFace.src === '/teacher-avatar.png', 'and on his seat at the board', greeted.seatFace);
 ok(greeted.dotHidden === 'none', 'where the plain online dot used to be', greeted.dotHidden);
-ok(greeted.seat === 'المهندس', 'his seat on the board carries the same name', greeted.seat);
+ok(greeted.seat === 'إسلام', 'his seat on the board carries the same name', greeted.seat);
 ok(/[\u0600-\u06FF]/.test(greeted.chat), 'the greeting is in the table talk too', greeted.chat.slice(0, 80));
 ok(greeted.overflow, 'the room still fits a 390px phone');
 
@@ -125,7 +125,7 @@ const english = await page.evaluate(() => ({
   name: document.querySelector('.teacher-name').textContent.trim(),
   arabic: /[\u0600-\u06FF]/.test(document.querySelector('#teacherLine').textContent),
 }));
-ok(!english.arabic && english.name === 'the Engineer', 'switching to English switches him too', english);
+ok(!english.arabic && english.name === 'Eslam', 'switching to English switches him too', english);
 await page.screenshot({ path: `${SHOTS}/51-teacher-en.png` });
 
 await browser.close();
