@@ -569,89 +569,13 @@ body.duo-locked { overflow: hidden; }
 }
 
 /* ===========================================================================
-   Three palettes the user can try before anything is chosen. Nothing here is
-   the default: the room above is what he has now, and these only apply when
-   the look tab sets data-duo-palette on <html>.
+   Two looks, the same two the whole site uses: white (daylight) and dark (the
+   room as it shipped). They apply when data-duo-palette is on <html>, which
+   the look tab sets alongside the site's own look.
    =========================================================================== */
 
-/* A. ليلي ملكي — a royal violet night, gold trim, brighter board squares */
-[data-duo-palette="royal"] {
-  --duo-green: #7c5cff;
-  --duo-green-lip: #5f43d6;
-  --duo-green-hi: #a58bff;
-  --duo-blue: #4bd3e8;
-  --duo-gold: #ffd166;
-  --duo-flame: #ff9f45;
-  --duo-path-from: #8b6bff;
-  --duo-path-to: #6b4ae0;
-  --duo-path-lip: #553ab8;
-  --ls-bg: #14122b;
-  --ls-panel: #1e1b3d;
-  --ls-line: #34305c;
-  --ls-text: #f3f1ff;
-  --ls-muted: #a7a2d0;
-  --ls-sq-light: #3b3570;
-  --ls-sq-dark: #241f4a;
-  --duo-tag-ink: #cfc9f2;
-  --duo-bubble-ink: #ded9f8;
-  --duo-ok-bg: #16302a;
-  --duo-ok-line: #2b5c4b;
-  --duo-ok-title: #6ee7b7;
-  --duo-ok-why: #d7ece4;
-  --duo-bad-bg: #35162a;
-  --duo-bad-line: #6b2350;
-  --duo-bad-title: #ff8fc4;
-  --duo-bad-sub: #ffd3e8;
-  --duo-bad-why: #f2dce9;
-  --duo-hearts-ink: #7ee0ff;
-  --duo-choice-sel-bg: #2a2560;
-  --duo-choice-sel-ink: #b9a8ff;
-  --duo-done-from: #4b3a9e;
-  --duo-done-to: #241f4a;
-  --duo-streak-ink: #ffb86b;
-  --duo-dark-piece: drop-shadow(0 0 2px rgba(255, 255, 255, 0.5));
-  --duo-hi-ink: #ffd166;
-}
-
+/* A. أبيض — the daylight lesson room, cream page, green buttons */
 /* B. زمردي — the club's baize: deep green room, brass trim, warm board */
-[data-duo-palette="emerald"] {
-  --duo-green: #3ecf8e;
-  --duo-green-lip: #2aa870;
-  --duo-green-hi: #7ef0b8;
-  --duo-blue: #5ec8d8;
-  --duo-gold: #f0c04a;
-  --duo-flame: #ffa040;
-  --duo-path-from: #35b981;
-  --duo-path-to: #1f8a63;
-  --duo-path-lip: #16714f;
-  --ls-bg: #0c1f18;
-  --ls-panel: #123026;
-  --ls-line: #1e4b3b;
-  --ls-text: #eefaf3;
-  --ls-muted: #8fb8a6;
-  --ls-sq-light: #2f6b52;
-  --ls-sq-dark: #1c4636;
-  --duo-tag-ink: #c3e3d5;
-  --duo-bubble-ink: #d6ece2;
-  --duo-ok-bg: #123023;
-  --duo-ok-line: #235c44;
-  --duo-ok-title: #8ff0bd;
-  --duo-ok-why: #dbeee4;
-  --duo-bad-bg: #351a19;
-  --duo-bad-line: #6b2a26;
-  --duo-bad-title: #ff9d8f;
-  --duo-bad-sub: #ffd6cf;
-  --duo-bad-why: #f0dedb;
-  --duo-hearts-ink: #6fe0c0;
-  --duo-choice-sel-bg: #143b2c;
-  --duo-choice-sel-ink: #8ff0bd;
-  --duo-done-from: #2b7d5c;
-  --duo-done-to: #123026;
-  --duo-streak-ink: #ffc16b;
-  --duo-dark-piece: drop-shadow(0 0 2px rgba(255, 255, 255, 0.5));
-  --duo-hi-ink: #8ff0bd;
-}
-
 /* C. نهار — a light room for daylight: cream page, ink text, the marble board */
 [data-duo-palette="day"] {
   --duo-green: #2f9e5f;
@@ -718,8 +642,6 @@ body.duo-locked { overflow: hidden; }
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 .dot-now { background: linear-gradient(135deg, #58cc02 0 50%, #131f24 50% 100%); }
-.dot-royal { background: linear-gradient(135deg, #a58bff 0 50%, #14122b 50% 100%); }
-.dot-emerald { background: linear-gradient(135deg, #3ecf8e 0 50%, #0c1f18 50% 100%); }
 .dot-day { background: linear-gradient(135deg, #2f9e5f 0 50%, #f7f4ec 50% 100%); }
 
 /* a palette takes the lessons tab with it, so the path is the same room the
