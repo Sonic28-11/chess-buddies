@@ -5,6 +5,7 @@ import { explainMove } from '/teach.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 import { openReplay } from '/replay.js';
 import { mountPath, repaintLesson, isLessonOpen } from '/duo.js';
+import { sfx } from '/sfx.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -115,6 +116,8 @@ function repaint() {
   paintTime();
   paintEslamLevel();
   paintTheme();
+  wireSound();
+  paintSound();
   renderLearn();
   if (isLessonOpen()) repaintLesson();
   if (S.room) render();
@@ -160,6 +163,8 @@ async function boot() {
     history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
   }
   paintPalette();
+  wireSound();
+  paintSound();
   paintBrand();
   $('#nameInput').value = S.name;
   $('#nameInput').addEventListener('input', () => {
@@ -447,6 +452,55 @@ function paintPalette() {
   else document.documentElement.dataset.duoPalette = choice;
   for (const b of document.querySelectorAll('#paletteSeg .seg-btn')) {
     b.classList.toggle('active', (b.dataset.palette || '') === choice);
+  }
+}
+
+// The sounds are made in the browser (see /sfx.js), so there is nothing to
+// load and nothing to license. Two places switch them: the room's speaker
+// button, and the sounds row in the look tab. Both write the same choice, and
+// the choice survives the visit.
+function wireSound() {
+  if (wireSound.done) return;
+  wireSound.done = true;
+  const seg = $('#soundSeg');
+  if (seg) {
+    seg.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sound]');
+      if (!btn) return;
+      const off = btn.dataset.sound === 'off';
+      sfx.setMuted(off);
+      if (!off) {
+        sfx.unlock();
+        sfx.play('move');
+      }
+      paintSound();
+    });
+  }
+  const top = $('#soundBtn');
+  if (top) {
+    top.addEventListener('click', () => {
+      const off = !sfx.isMuted();
+      sfx.setMuted(off);
+      if (!off) {
+        sfx.unlock();
+        sfx.play('move');
+      }
+      paintSound();
+    });
+  }
+}
+
+function paintSound() {
+  const off = sfx.isMuted();
+  for (const b of document.querySelectorAll('#soundSeg .seg-btn')) {
+    b.classList.toggle('active', (b.dataset.sound === 'off') === off);
+  }
+  const top = $('#soundBtn');
+  if (top) {
+    top.classList.toggle('off', off);
+    top.setAttribute('aria-pressed', String(!off));
+    top.title = off ? t('sound.offTitle') : t('sound.onTitle');
+    top.textContent = off ? '\u{1F507}' : '\u{1F50A}';
   }
 }
 
@@ -1153,6 +1207,16 @@ function applyState(st) {
   if (!S.room || S.room.code !== st.code) coachUsed.clear();
   S.room = st;
   S.rev = st.rev;
+  // One sound per thing that actually happened: a move that landed, or the
+  // game ending without a move (a resignation, a flag fall, a draw).
+  if (sameRoom && prev) {
+    const fresh = st.moves.length - prev.moves.length;
+    if (fresh > 0) {
+      sfx.play(sfx.soundForMove(st.moves[st.moves.length - 1]));
+    } else if (prev.status === 'playing' && st.status !== 'playing' && st.status !== 'waiting') {
+      sfx.play('gameover');
+    }
+  }
   if (typeof st.serverNow === 'number') S.skew = Date.now() - st.serverNow;
   if (fenChanged) {
     S.selected = null;
@@ -1320,6 +1384,19 @@ function tickClocks() {
     el.classList.toggle('low', left > 0 && left <= 20000);
     el.classList.toggle('zero', left <= 0);
     el.classList.toggle('active', r.status === 'playing' && r.turn === color);
+  }
+  // The last ten seconds of his own clock tick out loud, once a second.
+  const mine = r.you && r.you.color;
+  if (on && r.status === 'playing' && mine) {
+    const secs = Math.ceil(remaining(mine) / 1000);
+    if (secs > 0 && secs <= 10) {
+      if (secs !== S.lastTick) {
+        S.lastTick = secs;
+        sfx.play('lowtime');
+      }
+    } else {
+      S.lastTick = null;
+    }
   }
 }
 
