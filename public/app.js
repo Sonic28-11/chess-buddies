@@ -1798,14 +1798,14 @@ function renderCoords(flip) {
     const el = document.createElement('span');
     el.className = 'cf';
     el.textContent = name;
-    el.style.left = `${(i + 0.97) * 12.5}%`;
+    el.style.left = `${(i + 0.5) * 12.5}%`;
     frag.appendChild(el);
   });
   ranks.forEach((name, i) => {
     const el = document.createElement('span');
     el.className = 'cr';
     el.textContent = name;
-    el.style.top = `${i * 12.5 + 1.4}%`;
+    el.style.top = `${(i + 0.5) * 12.5}%`;
     frag.appendChild(el);
   });
   box.replaceChildren(frag);
