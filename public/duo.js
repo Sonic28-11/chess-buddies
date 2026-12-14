@@ -196,7 +196,10 @@ export const CURRICULUM = [
         },
         tip: { ar: 'الملك أهم قطعة. الوزير أقوى قطعة.', en: 'The king matters most. The queen hits hardest.' },
         drills: [
-          { fen: '7k/8/8/3R4/8/8/8/4K3 w - - 0 1', why: { ar: 'الرخ بيمشي على الخطوط المستقيمة: طول أو عرض، لأي مسافة.', en: 'The rook goes along files and ranks, as far as the board lets it.' } },
+          { fen: '7k/8/8/3R4/8/8/8/4K3 w - - 0 1', ask: { ar: 'حرّك الرخ لأي مربع على خطه', en: 'move the rook anywhere along its lines' }, why: { ar: 'الرخ بيمشي على الخطوط المستقيمة: طول أو عرض، لأي مسافة.', en: 'The rook goes along files and ranks, as far as the board lets it.' } },
+          { fen: '7k/8/8/8/8/8/8/R3K3 w - - 0 1', ask: { ar: 'الرخ في a1. حرّكه', en: 'the rook is on a1. move it' }, why: { ar: 'من الزاوية، الرخ عنده ١٤ مربع قدامه.', en: 'From a corner the rook has fourteen squares to choose from.' } },
+          { fen: '7k/8/8/p7/8/8/8/R3K3 w - - 0 1', ask: { ar: 'خد البيدق بالرخ', en: 'take the pawn with the rook' }, why: { ar: 'الرخ بياكل بنفس طريق مشيه: على الخط، لأي مسافة.', en: 'A rook captures the way it moves: along the line, any distance.' } },
+          { fen: '7k/8/8/8/8/8/8/4K2R w - - 0 1', ask: { ar: 'الرخ في h1. حرّكه', en: 'the rook is on h1. move it' }, why: { ar: 'الرخ بيوصل لآخر البورد في نقلة واحدة، لو الطريق فاضي.', en: 'A rook crosses the whole board in one move when the line is clear.' } },
         ],
       },
       {
@@ -207,7 +210,10 @@ export const CURRICULUM = [
         },
         tip: { ar: 'البيدق اللي بيوصل آخر البورد بيترقّى لوزير.', en: 'A pawn that reaches the far end becomes a queen.' },
         drills: [
-          { fen: '7k/8/8/8/8/3p4/4P3/4K3 w - - 0 1', why: { ar: 'البيدق بيتقدم للأمام، وبياخد القطعة اللي على جنبه مايل.', en: 'The pawn steps forward, and takes the piece beside it on the slant.' } },
+          { fen: '7k/8/8/8/8/8/4P3/4K3 w - - 0 1', ask: { ar: 'قدّم البيدق', en: 'push the pawn' }, why: { ar: 'البيدق بيتقدم خطوة، أو خطوتين في أول نقلة ليه.', en: 'A pawn steps forward, or two squares on its first move.' } },
+          { fen: '7k/8/8/8/8/3p4/4P3/4K3 w - - 0 1', ask: { ar: 'خد البيدق اللي جنبه', en: 'take the pawn beside it' }, why: { ar: 'البيدق بياكل مايل، مش على طول.', en: 'A pawn captures on the slant, never straight ahead.' } },
+          { fen: '7k/8/8/8/4P3/8/8/4K3 w - - 0 1', ask: { ar: 'البيدق في e4. قدّمه', en: 'the pawn is on e4. push it' }, why: { ar: 'بعد أول نقلة، البيدق خطوة واحدة بس كل مرة.', en: 'After its first move a pawn advances one square at a time.' } },
+          { fen: '7k/8/8/3p4/4P3/8/8/4K3 w - - 0 1', ask: { ar: 'خد بيدق d5', en: 'take the pawn on d5' }, why: { ar: 'البيدق اللي في e4 بياكل اللي في d5 لأنه قدامه مايل.', en: 'The e4 pawn takes on d5 because that is the square it attacks.' } },
         ],
       },
       {
@@ -218,7 +224,10 @@ export const CURRICULUM = [
         },
         tip: { ar: 'الحصان في الوسط بيشوف تمانية مربعات، على الجنب اتنين.', en: 'A knight in the middle sees eight squares; on the edge, two.' },
         drills: [
-          { fen: '7k/8/8/3N4/8/8/8/4K3 w - - 0 1', why: { ar: 'الحصان بينط حرف L، ومش بيتأثر بأي قطعة في طريقه.', en: 'The knight jumps in an L and nothing can block it.' } },
+          { fen: '7k/8/8/3N4/8/8/8/4K3 w - - 0 1', ask: { ar: 'انط بالحصان', en: 'jump with the knight' }, why: { ar: 'الحصان بينط حرف L، ومش بيتأثر بأي قطعة في طريقه.', en: 'The knight jumps in an L and nothing can block it.' } },
+          { fen: '7k/8/8/8/8/8/8/1N2K3 w - - 0 1', ask: { ar: 'الحصان في b1. حرّكه', en: 'the knight is on b1. move it' }, why: { ar: 'من الزاوية الحصان عنده مربعين بس، ومن الوسط تمانية.', en: 'From the corner a knight has two squares; from the middle, eight.' } },
+          { fen: '7k/8/8/3B4/8/8/8/4K3 w - - 0 1', ask: { ar: 'حرّك الفيل على قطره', en: 'move the bishop along its diagonal' }, why: { ar: 'الفيل بيمشي على القطر بس، وبيعيش على لون واحد طول الجيم.', en: 'A bishop only moves on diagonals, and stays on one colour all game.' } },
+          { fen: '7k/1p6/8/8/3B4/8/8/4K3 w - - 0 1', ask: { ar: 'خد البيدق بالفيل', en: 'take the pawn with the bishop' }, why: { ar: 'الفيل في d4 شايف القطر لحد b6، فالبيدق في مرماه.', en: 'The d4 bishop sees the whole diagonal to b6, so that pawn is in range.' } },
         ],
       },
     ],
@@ -451,19 +460,21 @@ export function lessonPuzzles(unitIndex, lessonIndex, solved = new Set()) {
   return picks;
 }
 
-/** The steps of one lesson: the idea in Eslam's bubble, then the drills, then the positions. */
+/** The steps of one lesson: problems, from the first tap. Nothing is explained
+ *  before he moves; the idea arrives as the answer to a problem he just solved,
+ *  and the one line worth keeping is on the last screen. */
 export function lessonSteps(unitIndex, lessonIndex, solved = new Set()) {
   const stage = CURRICULUM[unitIndex] || CURRICULUM[0];
   const lesson = stage.lessons[lessonIndex % stage.lessons.length];
   const lang = getLang();
-  const steps = [{
-    kind: 'concept',
-    title: lesson.title[lang] || lesson.title.en,
-    body: lesson.body[lang] || lesson.body.en,
-    tip: lesson.tip ? lesson.tip[lang] || lesson.tip.en : '',
-  }];
+  const steps = [];
   for (const drill of lesson.drills || []) {
-    steps.push({ kind: 'reach', fen: drill.fen, why: drill.why ? drill.why[lang] || drill.why.en : '' });
+    steps.push({
+      kind: 'reach',
+      fen: drill.fen,
+      ask: drill.ask ? drill.ask[lang] || drill.ask.en : '',
+      why: drill.why ? drill.why[lang] || drill.why.en : '',
+    });
   }
   const puzzles = lessonPuzzles(unitIndex, lessonIndex, solved);
   puzzles.forEach((p, i) => {
@@ -681,7 +692,18 @@ function boardHTML(fen, puzzle, showMove) {
     }
   }
   const arrow = puzzle && (L.hint || L.checked) ? arrowSVG(puzzle.from, puzzle.to) : '';
-  return `<div class="duo-board" role="grid" aria-label="${escapeHtml(t('duo.board'))}">${cells}${arrow}</div>`;
+  return `<div class="duo-board" role="grid" aria-label="${escapeHtml(t('duo.board'))}">${cells}${arrow}${coordsHTML()}</div>`;
+}
+
+/** Files along the bottom, ranks up the left, the way the room's board has them. */
+function coordsHTML() {
+  const files = 'abcdefgh';
+  let out = '';
+  for (let i = 0; i < 8; i += 1) {
+    out += `<span class="duo-cf" style="left:${i * 12.5}%">${files[i]}</span>`;
+    out += `<span class="duo-cr" style="top:${i * 12.5}%">${8 - i}</span>`;
+  }
+  return `<div class="duo-coords" aria-hidden="true">${out}</div>`;
 }
 
 function arrowSVG(from, to) {
@@ -803,7 +825,7 @@ function bodyHTML(s) {
 function promptText(s) {
   if (s.kind === 'concept') return s.title || t('duo.promptConcept');
   if (s.kind === 'choice') return t('duo.promptChoose');
-  if (s.kind === 'reach') return t('duo.promptMove');
+  if (s.kind === 'reach') return s.ask || t('duo.promptMove');
   return t('duo.promptPuzzle');
 }
 
@@ -866,6 +888,10 @@ function lessonHTML() {
 function doneHTML() {
   const total = L.right + L.wrong;
   const accuracy = total ? Math.round((L.right / total) * 100) : 100;
+  const stage = CURRICULUM[L.unit] || CURRICULUM[0];
+  const lesson = stage.lessons[L.lesson % stage.lessons.length] || {};
+  const lang = getLang();
+  const tip = lesson.tip ? lesson.tip[lang] || lesson.tip.en : '';
   return `
     <div class="duo-lesson duo-complete" dir="${getLang() === 'ar' ? 'rtl' : 'ltr'}">
       <main class="duo-body">
@@ -876,6 +902,7 @@ function doneHTML() {
           <div class="duo-stat xp"><span>${escapeHtml(t('duo.totalXp'))}</span><b dir="ltr">+${L.earned}</b></div>
           <div class="duo-stat acc"><span>${escapeHtml(t('duo.accuracy'))}</span><b>${accuracy}%</b></div>
         </div>
+        ${tip ? `<p class="duo-done-tip">${escapeHtml(tip)}</p>` : ''}
         <p class="duo-streak-line">${icon('flame')} ${escapeHtml(t(P.streak === 1 ? 'duo.streakOne' : 'duo.streakLine', { n: P.streak }))}</p>
       </main>
       <footer class="duo-foot-bar">
