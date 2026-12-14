@@ -159,6 +159,9 @@ function solve(host, revealed = false) {
   const lang = getLang();
   const text = p.text[lang] || p.text.en;
   state.locked = true;
+  // the tap that solved it leaves a selection ring and the move dots behind
+  state.sel = null;
+  for (const el of host.querySelectorAll('.pz-sq.sel, .pz-sq.target')) el.classList.remove('sel', 'target');
   // put the winning move on the board so he sees it happen
   const grid = fenBoard(p.fen);
   const fromCell = host.querySelector(`[data-square="${p.from}"]`);

@@ -2544,3 +2544,23 @@ input::placeholder {
   font-size: 12.5px;
   padding: 8px 12px;
 }
+
+/* a phone is too narrow to put the board and the talking side by side */
+@media (max-width: 460px) {
+  .pz-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .pz-board {
+    width: min(74vw, 270px);
+    height: min(74vw, 270px);
+    margin: 0 auto;
+  }
+  .pz-btns .btn {
+    max-width: 100%;
+  }
+  .pz-status {
+    min-height: 0;
+  }
+}
