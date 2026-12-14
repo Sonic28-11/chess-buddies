@@ -479,10 +479,8 @@ function bubbleText(s) {
 
 function bodyHTML(s) {
   if (s.kind === 'concept') {
-    return `<div class="duo-card">
-      <p class="duo-card-body">${highlight(s.body)}</p>
-      ${s.tip ? `<p class="duo-card-tip">${highlight(s.tip)}</p>` : ''}
-    </div>`;
+    // the idea is in Eslam's bubble; the one line worth remembering sits under it
+    return s.tip ? `<p class="duo-note">${highlight(s.tip)}</p>` : '';
   }
   if (s.kind === 'choice') return choicesHTML(L.options);
   return boardHTML(s.puzzle, true);
@@ -768,4 +766,4 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && L.open) closeLesson();
   });
-    }
+}
