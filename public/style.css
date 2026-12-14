@@ -2125,6 +2125,9 @@ input::placeholder {
 .teacher-line {
   font-size: 14px;
   line-height: 1.45;
+  /* he talks a lot; on a phone the strip keeps three lines and scrolls */
+  max-height: 4.4em;
+  overflow-y: auto;
 }
 .msg.teacher {
   display: grid;
