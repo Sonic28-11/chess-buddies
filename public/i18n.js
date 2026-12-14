@@ -224,6 +224,12 @@ const EN = {
   'duo.paletteHint': 'daylight is on. pick another and the lessons change with it.',
   'duo.paletteNow': 'now',
   'duo.paletteDark': 'the dark room',
+  'sound.title': 'game sounds',
+  'sound.hint': 'a move, a capture, a check and the end of the game each have their own sound.',
+  'sound.on': 'on',
+  'sound.off': 'off',
+  'sound.onTitle': 'game sounds on: tap to mute',
+  'sound.offTitle': 'game sounds off: tap to turn them on',
   'duo.paletteRoyal': 'royal night',
   'duo.paletteEmerald': 'emerald',
   'duo.paletteDay': 'daylight',
@@ -629,6 +635,12 @@ const AR = {
   'duo.paletteHint': 'نهاري شغّال. اختار غيره والدروس تتغير معاه.',
   'duo.paletteNow': 'الحالي',
   'duo.paletteDark': 'الغرفة الداكنة',
+  'sound.title': 'أصوات اللعب',
+  'sound.hint': 'النقلة والأكل والكش ونهاية اللعبة، كل واحدة ليها صوتها.',
+  'sound.on': 'شغالة',
+  'sound.off': 'مقفولة',
+  'sound.onTitle': 'الأصوات شغالة: دوس لتقفلها',
+  'sound.offTitle': 'الأصوات مقفولة: دوس لتشغلها',
   'duo.paletteRoyal': 'ليلي ملكي',
   'duo.paletteEmerald': 'زمردي',
   'duo.paletteDay': 'نهار',
@@ -907,4 +919,4 @@ export function errText(message) {
   const key = `err.${message}`;
   const table = STRINGS[lang] || STRINGS.en;
   return table[key] !== undefined ? table[key] : message;
-}
+       }
