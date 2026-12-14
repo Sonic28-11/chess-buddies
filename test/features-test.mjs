@@ -14,7 +14,7 @@ import puppeteer from 'puppeteer-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.join(here, '..', 'server.js');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-import { LINES } from '../public/lines.js';
+import { LINES, LINES_EN } from '../public/lines.js';
 
 const PORT = Number(process.env.TEST_PORT || 8096);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -312,7 +312,11 @@ try {
     credit: document.querySelector('.credit').textContent.trim(),
   }));
   ok(/time/i.test(overA.overlay) && /ran out of time/i.test(overA.overlay), 'the game ends on time with a clear result', overA.overlay);
-  ok(overA.dir === 'rtl' && [...LINES.ownerWin, ...LINES.ownerWinFast, ...LINES.ownerWinLong].includes(overA.cheer), 'the end-of-game line is still the Egyptian one', overA.cheer);
+  const pageLang = await A.evaluate(() => document.documentElement.lang);
+  const ownerPool = pageLang === 'ar'
+    ? [...LINES.ownerWin, ...LINES.ownerWinFast, ...LINES.ownerWinLong]
+    : [...LINES_EN.ownerWin, ...LINES_EN.ownerWinFast, ...LINES_EN.ownerWinLong];
+  ok(overA.dir === (pageLang === 'ar' ? 'rtl' : 'ltr') && ownerPool.includes(overA.cheer), 'the end-of-game line comes from the owner pool in the page language', overA.cheer);
   ok(overA.credit === 'Designed by Eng: Islam Omar', 'the credit footer is untouched', overA.credit);
   const overB = await B.evaluate(() => ({
     zero: document.querySelector('#bottomPlayer .pclock').classList.contains('zero'),
@@ -320,7 +324,7 @@ try {
     cheer: document.querySelector('#boardOverlay .cheer').textContent.trim(),
   }));
   ok(overB.zero === true && overB.text === '0:00', 'the fallen clock is shown at zero', overB);
-  ok(LINES.friendLoss.includes(overB.cheer), 'and the loser gets their own line', overB.cheer);
+  ok((pageLang === 'ar' ? LINES.friendLoss : LINES_EN.friendLoss).includes(overB.cheer), 'and the loser gets their own line', overB.cheer);
   await A.screenshot({ path: `${SHOTS}/25-timeout.png` });
 
   // ---- a rematch clears the score and refills the clocks
@@ -458,7 +462,8 @@ try {
     };
   });
   ok(banner.hidden === false && banner.onBoard, 'a queen capture puts a line over the board', banner);
-  ok(banner.dir === 'rtl' && banner.arabic, 'in Egyptian Arabic, right to left', banner);
+  const bannerLang = await G.evaluate(() => document.documentElement.lang);
+  ok(banner.dir === (bannerLang === 'ar' ? 'rtl' : 'ltr') && banner.arabic === (bannerLang === 'ar'), 'the queen line matches the language on screen', banner);
   ok(/Hoda/.test(banner.text) && /Sonic28_11/.test(banner.text), 'naming who took it and who lost it', banner.text);
   const bannerH = await H.evaluate(() => {
     const el = document.querySelector('#queenBanner');

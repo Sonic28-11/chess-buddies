@@ -1006,6 +1006,7 @@ function showQueen(text) {
   const el = $('#queenBanner');
   if (!el) return;
   el.textContent = text;
+  el.setAttribute('dir', getLang() === 'ar' ? 'rtl' : 'ltr');
   el.hidden = false;
   el.classList.remove('pop');
   void el.offsetWidth; // restart the pop on a second queen in the same game
