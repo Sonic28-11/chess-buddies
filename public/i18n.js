@@ -199,7 +199,7 @@ const EN = {
 };
 
 const AR = {
-  'brand.title': 'شطرنج الصحاب',
+  'brand.title': 'نادي الشطرنج',
   'brand.tag': 'طاولة خاصة بينا',
   'lang.switch': 'English',
   'lang.title': 'غيّر اللغة',
@@ -259,7 +259,7 @@ const AR = {
   'theme.walnutTitle': 'خشب وعاج',
   'theme.clubTitle': 'ستايل النادي',
   'theme.marbleTitle': 'رخام ودهب',
-  'doc.title': 'شطرنج الصحاب',
+  'doc.title': 'نادي الشطرنج',
   'theme.club': 'النادي',
   'theme.marble': 'رخام',
   'foot': 'من غير إعلانات. اسمك وباسوردك وخلاص.',

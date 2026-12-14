@@ -74,7 +74,9 @@ async function main() {
     overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
   }));
   ok(arabic.dir === 'rtl' && arabic.lang === 'ar', 'switching to Arabic turns the page right to left', arabic);
-  ok(/[\u0600-\u06FF]/.test(arabic.brand) && /[\u0600-\u06FF]/.test(arabic.create), 'the home card is in Arabic', arabic);
+  ok(arabic.brand === 'نادي الشطرنج', 'the site name is the Arabic one in Arabic', arabic.brand);
+  ok(await page.title() === 'نادي الشطرنج', 'and so is the browser tab', await page.title());
+  ok(/[\u0600-\u06FF]/.test(arabic.create), 'the home card is in Arabic', arabic);
   ok(/[\u0600-\u06FF]/.test(arabic.random) && arabic.bot.every((b) => /[\u0600-\u06FF]/.test(b)), 'the open-play block too', arabic);
   ok(arabic.seat.every((b) => /[\u0600-\u06FF]/.test(b)) && /[\u0600-\u06FF]/.test(arabic.look), 'the pickers too', arabic);
   ok(arabic.stored === 'ar', 'and the choice is remembered', arabic.stored);
@@ -116,7 +118,7 @@ async function main() {
       unknown: i18n.errText('some new server message'),
     };
   });
-  ok(/[\u0600-\u06FF]/.test(chrome.title), 'the browser tab is in Arabic', chrome.title);
+  ok(chrome.title === 'نادي الشطرنج', 'the browser tab keeps the Arabic name in a room too', chrome.title);
   ok(/[\u0600-\u06FF]/.test(chrome.illegal) && /[\u0600-\u06FF]/.test(chrome.notTurn), 'server errors come back in Arabic', chrome);
   ok(chrome.unknown === 'some new server message', 'a message with no translation is left alone', chrome.unknown);
 
