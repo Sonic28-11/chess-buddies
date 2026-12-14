@@ -274,6 +274,19 @@ To change the art, drop twelve `<w|b><KQRBNP>.svg` files into
 `public/pieces/merida/` and update the licence note in
 `public/pieces/README.md`.
 
+## Two languages
+
+The whole interface is English or Arabic, switched from the button under the
+title and remembered in `localStorage` (`cb.lang`). `public/i18n.js` holds one
+table per language; English is the source, so a key missing from Arabic falls
+back to English rather than blanking the page. Arabic sets `dir="rtl"` on the
+page, but the board, the pieces and the square names are pinned to `ltr` so a
+chess board never turns around. Arabic is written the way the table talks:
+Egyptian colloquial, not formal Arabic.
+
+To add a language: copy the `EN` table, translate it, add the code to `LANGS`,
+and add a case in `minutes()` if that language counts differently.
+
 ## Open play: a random opponent, bots, and a study coach
 
 Any signed-in account can play without a code or a friend request:

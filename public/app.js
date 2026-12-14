@@ -1,5 +1,6 @@
 import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine, pickQueenLine } from '/lines.js';
+import { t, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -82,6 +83,14 @@ function toast(text, ms = 2200) {
   }, ms);
 }
 
+// Everything the app itself drew, redrawn after a language switch.
+function repaint() {
+  applyLang();
+  paintTime();
+  paintTheme();
+  if (S.room) render();
+}
+
 function showScreen(which) {
   $('#home').classList.toggle('active', which === 'home');
   $('#room').classList.toggle('active', which === 'room');
@@ -95,6 +104,14 @@ function sleep(ms) {
 /* ------------------------------------------------------------------- boot */
 
 async function boot() {
+  setLang(readLang());
+  const langBtn = $('#langBtn');
+  if (langBtn) {
+    langBtn.addEventListener('click', () => {
+      setLang(getLang() === 'ar' ? 'en' : 'ar');
+      repaint();
+    });
+  }
   const urlKey = new URLSearchParams(location.search).get('key');
   if (urlKey) {
     localStorage.setItem('cb.pendingKey', urlKey);
@@ -253,7 +270,7 @@ async function boot() {
   });
   if (!S.me && localStorage.getItem('cb.pendingKey')) {
     $('#homeHint').classList.add('ok');
-    $('#homeHint').textContent = 'sign in, and the coach switches on for this device.';
+    $('#homeHint').textContent = t('home.signInForCoach');
   }
 
   const deepLink = (location.hash.replace('#', '') || new URLSearchParams(location.search).get('room') || '').toUpperCase();
@@ -265,11 +282,11 @@ async function boot() {
         enterRoom(deepLink, st);
         return;
       } catch (err) {
-        if (err.status === 404) $('#homeHint').textContent = 'that room code is not live any more.';
+        if (err.status === 404) $('#homeHint').textContent = t('home.notLive');
       }
     } else {
       $('#homeHint').classList.add('ok');
-      $('#homeHint').textContent = `put your name in to join room ${deepLink}.`;
+      $('#homeHint').textContent = t('home.needName', { code: deepLink });
     }
   }
   showScreen('home');
@@ -283,8 +300,12 @@ function paintTime() {
   }
   const note = $('#timeNote');
   if (note) {
-    if (S.time === 0) note.textContent = 'no clock — the game runs as long as it runs';
-    else note.textContent = `${S.time} minute${S.time === 1 ? '' : 's'} each`;
+    if (S.time === 0) note.textContent = t('time.noneNote');
+    else note.textContent = minutesEach(S.time);
+    for (const btn of document.querySelectorAll('#timeSeg .seg-btn[data-time]')) {
+      const n = Number(btn.dataset.time);
+      btn.textContent = n === 0 ? t('time.none') : minutes(n);
+    }
   }
 }
 
@@ -300,7 +321,7 @@ function applyTheme(next, announce) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_CHROME[theme]);
   paintTheme();
-  if (announce) toast(THEME_LABEL[theme]);
+  if (announce) toast(t(`theme.${theme}`));
 }
 
 function paintTheme() {
@@ -329,9 +350,9 @@ async function guard(fn) {
       // a session that expired, not a rejected sign-in
       S.me = null;
       paintAuth();
-      $('#homeHint').textContent = 'sign in again.';
+      $('#homeHint').textContent = t('home.signInAgain');
     } else if (err.status === 404) {
-      $('#homeHint').textContent = 'no room with that code.';
+      $('#homeHint').textContent = t('home.noRoom');
     } else {
       $('#homeHint').textContent = err.message;
     }
@@ -408,7 +429,7 @@ async function signIn() {
     if (err.data && err.data.needsKey) {
       $('#keyBox').hidden = false;
       $('#homeHint').classList.remove('ok');
-      $('#homeHint').textContent = 'this name belongs to the owner. paste the owner key once.';
+      $('#homeHint').textContent = t('home.ownerName');
     }
     throw err;
   }
@@ -476,7 +497,7 @@ async function signOut() {
   paintAuth();
   showScreen('home');
   history.replaceState(null, '', location.pathname);
-  toast('signed out');
+  toast(t('toast.signedOut'));
 }
 
 async function createRoom() {
@@ -484,7 +505,7 @@ async function createRoom() {
   const data = await api('POST', '/api/rooms', { color: S.color, time: S.time });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
-  toast(`room ${data.code} — share the code`);
+  toast(t('toast.roomCreated', { code: data.code }));
 }
 
 async function findRandom() {
@@ -492,7 +513,7 @@ async function findRandom() {
   const data = await api('POST', '/api/queue', {});
   if (data.matched) return openMatched(data.matched);
   const hint = $('#queueHint');
-  if (hint) hint.textContent = 'looking for someone… keep this page open.';
+  if (hint) hint.textContent = t('toast.looking');
   clearInterval(S.queueTimer);
   S.queueTimer = setInterval(async () => {
     try {
@@ -520,7 +541,7 @@ async function playBot(level) {
   const data = await api('POST', '/api/bot', { level, color: S.color, time: S.time });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
-  toast(`${level} bot`);
+  toast(t('toast.bot', { level: t(`bot.${level}`) }));
 }
 
 async function setCoachMode(on) {
@@ -529,14 +550,14 @@ async function setCoachMode(on) {
   if (data.coach) localStorage.setItem('cb.coach', '1');
   else localStorage.removeItem('cb.coach');
   S.coach = !!data.coach;
-  toast(data.coach ? 'study coach on' : 'coach off');
+  toast(data.coach ? t('toast.studyOn') : t('toast.coachOff'));
   paintAuth();
 }
 
 async function joinFromInput() {
   const code = ($('#codeInput').value || '').trim().toUpperCase();
   if (code.length < 4) {
-    $('#homeHint').textContent = 'room codes are 5 characters.';
+    $('#homeHint').textContent = t('home.codeLength');
     return;
   }
   await ensureSignedIn();
@@ -588,7 +609,7 @@ function paintSocial() {
     play.type = 'button';
     play.className = 'btn tiny';
     play.dataset.challenge = f.name;
-    play.textContent = 'challenge';
+    play.textContent = t('friends.challenge');
     const drop = document.createElement('button');
     drop.type = 'button';
     drop.className = 'ghost fdrop';
@@ -601,7 +622,7 @@ function paintSocial() {
   if (!social.friends.length) {
     const empty = document.createElement('p');
     empty.className = 'social-empty';
-    empty.textContent = 'no friends yet. add someone by name and send them a game.';
+    empty.textContent = t('friends.empty');
     rows.push(empty);
   }
   $('#friendList').replaceChildren(...rows);
@@ -611,17 +632,17 @@ function paintSocial() {
     row.className = 'req-row';
     const text = document.createElement('span');
     text.className = 'req-text';
-    text.textContent = `${r.name} wants to be friends`;
+    text.textContent = t('friends.wants', { name: r.name });
     const yes = document.createElement('button');
     yes.type = 'button';
     yes.className = 'btn tiny';
     yes.dataset.accept = r.name;
-    yes.textContent = 'accept';
+    yes.textContent = t('friends.accept');
     const no = document.createElement('button');
     no.type = 'button';
     no.className = 'ghost';
     no.dataset.decline = r.name;
-    no.textContent = 'no';
+    no.textContent = t('friends.no');
     row.append(text, yes, no);
     return row;
   });
@@ -633,12 +654,12 @@ function paintSocial() {
     row.className = 'sent-row';
     const text = document.createElement('span');
     text.className = 'sent-text';
-    text.textContent = `waiting for ${o.name} to say yes`;
+    text.textContent = t('friends.waitingOn', { name: o.name });
     const no = document.createElement('button');
     no.type = 'button';
     no.className = 'ghost';
     no.dataset.cancelRequest = o.name;
-    no.textContent = 'cancel';
+    no.textContent = t('friends.cancel');
     row.append(text, no);
     sent.push(row);
   }
@@ -653,7 +674,7 @@ function paintSocial() {
     no.type = 'button';
     no.className = 'ghost';
     no.dataset.cancelChallenge = c.id;
-    no.textContent = 'cancel';
+    no.textContent = t('friends.cancel');
     row.append(text, no);
     sent.push(row);
   }
@@ -678,16 +699,16 @@ function renderFindResults() {
     act.type = 'button';
     act.className = p.friend ? 'ghost' : 'btn tiny';
     if (p.friend) {
-      act.textContent = 'friend';
+      act.textContent = t('friends.friend');
       act.disabled = true;
     } else if (p.incoming) {
-      act.textContent = 'accept';
+      act.textContent = t('friends.accept');
       act.dataset.accept = p.name;
     } else if (p.outgoing) {
-      act.textContent = 'asked';
+      act.textContent = t('friends.asked');
       act.disabled = true;
     } else {
-      act.textContent = 'add';
+      act.textContent = t('friends.addBtn');
       act.dataset.add = p.name;
     }
     row.append(name, act);
@@ -705,7 +726,7 @@ function renderChallengeBar() {
   const next = S.me && onHome && incoming.length ? incoming[0] : null;
   bar.hidden = !next;
   if (!next) return;
-  $('#chText').textContent = `${next.from} challenges you · ${timeWords(next.time)}`;
+  $('#chText').textContent = t('toast.challenged', { name: next.from, time: timeWords(next.time) });
   $('#chAccept').dataset.id = next.id;
   $('#chDecline').dataset.id = next.id;
 }
@@ -735,7 +756,7 @@ async function followAcceptedChallenge() {
   try {
     const st = await api('GET', `/api/rooms/${ready.roomCode}`);
     enterRoom(ready.roomCode, st);
-    toast(`${ready.to} said yes. good luck.`);
+    toast(t('toast.saidYes', { name: ready.to }));
   } catch {
     S.enteredFrom = null;
   }
@@ -768,13 +789,13 @@ async function socialAction(path, body) {
 async function sendChallenge(name) {
   const mine = (S.social && S.social.challenges.outgoing) || [];
   if (mine.some((c) => c.to === name && c.state === 'open')) {
-    toast(`already waiting on ${name}`);
+    toast(t('toast.alreadyWaiting', { name }));
     return;
   }
   await socialAction('/api/challenges', { name, time: S.time, color: S.color });
   const still = (S.social && S.social.challenges.outgoing) || [];
   if (still.some((c) => c.to === name && c.state === 'open')) {
-    toast(`challenge sent to ${name} · ${timeWords(S.time)}`);
+    toast(t('toast.challengeSent', { name, time: timeWords(S.time) }));
   }
 }
 
@@ -800,7 +821,7 @@ async function acceptChallenge(id) {
     S.social = data;
     const st = await api('GET', `/api/rooms/${data.code}`);
     enterRoom(data.code, st);
-    toast('the board is ready');
+    toast(t('toast.boardReady'));
   } catch (err) {
     toast(err.message);
     loadSocial();
@@ -897,7 +918,7 @@ function renderMaterial(r) {
       })
     );
     box.hidden = false;
-    box.title = `taken from ${colorName(other)}`;
+    box.title = t('toast.takenFrom', { who: colorName(other) });
   }
 }
 
@@ -1052,7 +1073,7 @@ async function startPolling() {
       applyState(st);
     } catch (err) {
       if (err.status === 404) {
-        toast('this room is gone');
+        toast(t('toast.roomGone'));
         S.code = null;
         showScreen('home');
         break;
@@ -1062,7 +1083,7 @@ async function startPolling() {
         S.code = null;
         paintAuth();
         showScreen('home');
-        toast('sign in again');
+        toast(t('toast.signInAgain'));
         break;
       }
       await sleep(2000);
@@ -1088,18 +1109,18 @@ function render() {
 }
 
 function colorName(c) {
-  return c === 'w' ? 'white' : 'black';
+  return c === 'w' ? t('color.white') : t('color.black');
 }
 
 function renderTimeChip(r) {
   const chip = $('#timeChip');
-  const minutes = r.timeControl ? r.timeControl.minutes : 0;
-  if (minutes > 0) {
+  const count = r.timeControl ? r.timeControl.minutes : 0;
+  if (count > 0) {
     chip.hidden = false;
-    chip.textContent = `${minutes} min`;
+    chip.textContent = minutes(count);
   } else {
     chip.hidden = false;
-    chip.textContent = 'no clock';
+    chip.textContent = t('time.none');
   }
 }
 
@@ -1107,16 +1128,16 @@ function renderStatus(r) {
   const el = $('#statusLabel');
   el.classList.remove('alert');
   if (r.status === 'waiting') {
-    el.textContent = 'waiting for an opponent';
+    el.textContent = t('status.waitingOpponent');
     return;
   }
   if (r.status === 'playing') {
     const mine = r.you.color === r.turn;
     if (r.you.color === 'spectator') {
-      el.innerHTML = `<strong>${colorName(r.turn)}</strong> to move`;
+      el.innerHTML = t('status.toMove', { who: `<strong>${colorName(r.turn)}</strong>` });
       return;
     }
-    el.innerHTML = mine ? '<strong>your move</strong>' : `${colorName(r.turn)} to move`;
+    el.innerHTML = mine ? `<strong>${t('status.yourMove')}</strong>` : t('status.toMove', { who: colorName(r.turn) });
     if (r.check) {
       el.classList.add('alert');
       el.innerHTML += mine ? ' · you are in check' : ' · check';
@@ -1127,11 +1148,11 @@ function renderStatus(r) {
   if (r.status === 'resigned') {
     el.textContent = res.winner === r.you.color ? 'they resigned — you win' : 'resigned';
   } else if (r.status === 'timeout') {
-    el.textContent = `${colorName(res.flag || (res.winner === 'w' ? 'b' : 'w'))} ran out of time`;
+    el.textContent = t('status.timeout', { who: colorName(res.flag || (res.winner === 'w' ? 'b' : 'w')) });
   } else if (res.winner) {
-    el.textContent = `${r.status} — ${colorName(res.winner)} wins`;
+    el.textContent = `${t(`overlay.${r.status === 'resigned' ? 'resignation' : r.status === 'checkmate' ? 'checkmate' : 'draw'}`)} — ${t('status.wins', { who: colorName(res.winner) })}`;
   } else {
-    el.textContent = `${res.reason || r.status} — draw`;
+    el.textContent = t('status.draw', { reason: res.reason || r.status });
   }
   el.classList.add('alert');
 }
@@ -1147,12 +1168,12 @@ function renderPlayers(r) {
 
 function fillCard(el, r, color, isMe) {
   const p = r.players[color];
-  el.querySelector('.pname').textContent = p ? p.name : 'waiting…';
+  el.querySelector('.pname').textContent = p ? p.name : t('card.waiting');
   el.classList.toggle('online', !!(p && p.online));
   el.classList.toggle('turn', r.status === 'playing' && r.turn === color);
   const tags = [colorName(color)];
-  if (isMe) tags.push('you');
-  if (r.status === 'playing' && r.turn === color) tags.push('to move');
+  if (isMe) tags.push(t('tag.you'));
+  if (r.status === 'playing' && r.turn === color) tags.push(t('tag.toMove'));
   el.querySelector('.ptag').textContent = tags.join(' · ');
 }
 
@@ -1374,7 +1395,7 @@ function center(square, flip) {
 function renderMoves(r) {
   const el = $('#moveList');
   if (!r.moves.length) {
-    el.innerHTML = '<span class="empty">no moves yet</span>';
+    el.innerHTML = `<span class="empty">${t('moves.empty')}</span>`;
     return;
   }
   const parts = [];
@@ -1418,11 +1439,11 @@ function renderButtons(r) {
   const over = ['checkmate', 'stalemate', 'draw', 'resigned', 'timeout'].includes(r.status);
   const resignBtn = $('#resignBtn');
   resignBtn.hidden = !seat || !(r.status === 'playing' || r.status === 'waiting');
-  resignBtn.textContent = S.resignArmed ? 'tap again to resign' : 'resign';
+  resignBtn.textContent = S.resignArmed ? t('btn.resignArmed') : t('btn.resign');
   const rematch = $('#rematchBtn');
   rematch.hidden = !seat || !over;
   rematch.disabled = !!(r.rematch && r.rematch[r.you.color]);
-  rematch.textContent = r.rematch && r.rematch[r.you.color] ? 'waiting for them…' : 'rematch';
+  rematch.textContent = r.rematch && r.rematch[r.you.color] ? t('btn.waiting') : t('btn.rematch');
 }
 
 function cheerKind(r) {
@@ -1455,8 +1476,11 @@ function cheerFor(r) {
 function renderOverlay(r) {
   const el = $('#boardOverlay');
   if (r.status === 'waiting') {
-    const tc = r.timeControl && r.timeControl.minutes ? `${r.timeControl.minutes} min each` : 'no clock';
-    el.innerHTML = `<div><div class="big">share the code</div>${r.code}<br><span style="color:#8b93a7;font-size:13px">they open this site, type the code, and the game starts<br>${tc}</span></div>`;
+    const tc =
+      r.timeControl && r.timeControl.minutes
+        ? t('time.each', { n: r.timeControl.minutes })
+        : t('time.none');
+    el.innerHTML = `<div><div class="big">${t('overlay.shareCode')}</div>${r.code}<br><span style="color:#8b93a7;font-size:13px">${t('overlay.shareHow')}<br>${tc}</span></div>`;
     el.hidden = false;
     return;
   }
@@ -1465,22 +1489,25 @@ function renderOverlay(r) {
     return;
   }
   const res = r.result || {};
-  let title = 'game over';
+  let title = t('overlay.draw');
   let sub = '';
   if (r.status === 'checkmate') {
-    title = 'checkmate';
-    sub = `${colorName(res.winner)} wins`;
+    title = t('overlay.checkmate');
+    sub = t('overlay.wins', { who: colorName(res.winner) });
   } else if (r.status === 'resigned') {
-    title = 'resignation';
-    sub = `${colorName(res.winner)} wins`;
+    title = t('overlay.resignation');
+    sub = t('overlay.wins', { who: colorName(res.winner) });
   } else if (r.status === 'timeout') {
-    title = 'time';
-    sub = `${colorName(res.flag || (res.winner === 'w' ? 'b' : 'w'))} ran out of time · ${colorName(res.winner)} wins`;
+    title = t('overlay.time');
+    sub = t('overlay.ranOut', {
+      who: colorName(res.flag || (res.winner === 'w' ? 'b' : 'w')),
+      winner: colorName(res.winner),
+    });
   } else if (r.status === 'stalemate') {
-    title = 'stalemate';
-    sub = 'nobody can move — draw';
+    title = t('overlay.stalemate');
+    sub = t('overlay.nobody');
   } else {
-    title = 'draw';
+    title = t('overlay.draw');
     sub = res.reason || '';
   }
   const cheer = cheerFor(r);
@@ -1494,7 +1521,7 @@ function renderOverlay(r) {
       ${
         seated
           ? `<button class="btn primary" id="overlayRematch" type="button"${asked ? ' disabled' : ''}>${
-              asked ? 'waiting for them…' : 'rematch'
+              asked ? t('btn.waiting') : t('btn.rematch')
             }</button>`
           : ''
       }
@@ -1626,7 +1653,7 @@ async function rematch() {
   try {
     const st = await api('POST', `/api/rooms/${S.code}/rematch`, {});
     applyState(st);
-    toast('rematch offered');
+    toast(t('toast.rematchOffered'));
   } catch (err) {
     toast(err.message);
   }
@@ -1636,7 +1663,7 @@ async function copyLink() {
   const link = `${location.origin}/#${S.code}`;
   try {
     await navigator.clipboard.writeText(link);
-    toast('link copied');
+    toast(t('toast.linkCopied'));
   } catch {
     toast(link, 4000);
   }
@@ -1653,7 +1680,7 @@ async function toggleCoach() {
     S.hint = null;
     S.hintFor = null;
   }
-  toast(S.coach ? 'coach on' : 'coach off');
+  toast(S.coach ? t('toast.coachOn') : t('toast.coachOff'));
   renderBoard();
   maybeHint();
 }

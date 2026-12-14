@@ -10,6 +10,11 @@
       try {
         var t = localStorage.getItem('cb.theme');
         document.documentElement.dataset.theme = t === 'club' || t === 'walnut' ? t : 'marble';
+        if (localStorage.getItem('cb.lang') === 'ar') {
+          document.documentElement.lang = 'ar';
+          document.documentElement.dir = 'rtl';
+          document.documentElement.dataset.lang = 'ar';
+        }
       } catch (e) {
         document.documentElement.dataset.theme = 'marble';
       }
@@ -23,24 +28,25 @@
       <section id="home" class="screen">
         <div class="brand">
           <div class="brand-mark" id="brandMark"></div>
-          <h1>Chess Club</h1>
-          <p class="tag">a private table for the crew</p>
+          <h1 data-i18n="brand.title">Chess Club</h1>
+          <p class="tag" data-i18n="brand.tag">a private table for the crew</p>
+          <button id="langBtn" class="ghost lang-btn" type="button" data-i18n="lang.switch" data-i18n-title="lang.title">العربية</button>
         </div>
 
         <div class="card">
           <div id="whoBox" class="who-box" hidden>
-            <span>signed in as <b id="whoName">—</b></span>
-            <button id="signOutBtn" class="ghost" type="button">sign out</button>
+            <span><span data-i18n="who.signedIn">signed in as</span> <b id="whoName">—</b></span>
+            <button id="signOutBtn" class="ghost" type="button" data-i18n="who.signOut">sign out</button>
           </div>
 
           <div id="socialBox" class="social" hidden>
             <div class="social-head">
-              <span class="social-title">Friends</span>
-              <button id="addFriendBtn" class="ghost social-add" type="button">+ add someone</button>
+              <span class="social-title" data-i18n="friends.title">Friends</span>
+              <button id="addFriendBtn" class="ghost social-add" type="button" data-i18n="friends.add">+ add someone</button>
             </div>
             <div id="addFriendRow" class="add-friend" hidden>
-              <input id="friendInput" maxlength="24" placeholder="their name" autocomplete="off" spellcheck="false" />
-              <button id="findBtn" class="btn tiny" type="button">find</button>
+              <input id="friendInput" maxlength="24" placeholder="their name" data-i18n-ph="friends.namePh" autocomplete="off" spellcheck="false" />
+              <button id="findBtn" class="btn tiny" type="button" data-i18n="friends.find">find</button>
             </div>
             <div id="findResults" class="find-results"></div>
             <div id="friendList" class="friend-list"></div>
@@ -50,30 +56,30 @@
 
           <div id="authBox">
             <label class="field">
-              <span>Your name</span>
-              <input id="nameInput" maxlength="24" autocomplete="username" placeholder="who's playing?" />
+              <span data-i18n="auth.name">Your name</span>
+              <input id="nameInput" maxlength="24" autocomplete="username" placeholder="who's playing?" data-i18n-ph="auth.namePh" />
             </label>
             <label class="field">
-              <span>Password</span>
-              <input id="passInput" type="password" maxlength="200" autocomplete="current-password" placeholder="first time? this sets it" />
+              <span data-i18n="auth.pass">Password</span>
+              <input id="passInput" type="password" maxlength="200" autocomplete="current-password" placeholder="first time? this sets it" data-i18n-ph="auth.passPh" />
             </label>
             <label class="field" id="keyBox" hidden>
-              <span>Owner key</span>
-              <input id="keyInput" maxlength="80" autocomplete="off" placeholder="paste it once" />
+              <span data-i18n="auth.key">Owner key</span>
+              <input id="keyInput" maxlength="80" autocomplete="off" placeholder="paste it once" data-i18n-ph="auth.keyPh" />
             </label>
           </div>
 
           <div class="seat-pick">
-            <span class="seat-label">I'll play</span>
+            <span class="seat-label" data-i18n="seat.label">I'll play</span>
             <div class="seg" id="seatSeg">
-              <button type="button" class="seg-btn active" data-color="w">white</button>
-              <button type="button" class="seg-btn" data-color="b">black</button>
-              <button type="button" class="seg-btn" data-color="random">random</button>
+              <button type="button" class="seg-btn active" data-color="w" data-i18n="seat.white">white</button>
+              <button type="button" class="seg-btn" data-color="b" data-i18n="seat.black">black</button>
+              <button type="button" class="seg-btn" data-color="random" data-i18n="seat.random">random</button>
             </div>
           </div>
 
           <div class="time-pick">
-            <span class="seat-label">Time per side</span>
+            <span class="seat-label" data-i18n="time.label">Time per side</span>
             <div class="seg wrap" id="timeSeg" role="group" aria-label="Time per side">
               <button type="button" class="seg-btn" data-time="1">1 min</button>
               <button type="button" class="seg-btn" data-time="3">3 min</button>
@@ -86,30 +92,30 @@
             <p class="time-note" id="timeNote">10 minutes each</p>
           </div>
 
-          <button id="createBtn" class="btn primary wide">Create a room</button>
+          <button id="createBtn" class="btn primary wide" data-i18n="room.create">Create a room</button>
 
-          <div class="divider"><span>or join one</span></div>
+          <div class="divider"><span data-i18n="or.join">or join one</span></div>
 
           <div class="join-row">
-            <input id="codeInput" class="code-input" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" />
-            <button id="joinBtn" class="btn">Join</button>
+            <input id="codeInput" class="code-input" maxlength="6" placeholder="CODE" data-i18n-ph="join.code" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+            <button id="joinBtn" class="btn" data-i18n="join.btn">Join</button>
           </div>
 
-          <div class="divider"><span>or play anyone</span></div>
+          <div class="divider"><span data-i18n="or.play">or play anyone</span></div>
 
           <div class="open-play">
-            <button id="randomBtn" class="btn wide" type="button">find me an opponent</button>
+            <button id="randomBtn" class="btn wide" type="button" data-i18n="open.random">find me an opponent</button>
             <div class="bot-row">
-              <span class="theme-label">bot</span>
+              <span class="theme-label" data-i18n="open.bot">bot</span>
               <div class="seg" id="botSeg" role="group" aria-label="Bot strength">
-                <button type="button" class="seg-btn" data-bot="easy">easy</button>
-                <button type="button" class="seg-btn" data-bot="medium">medium</button>
-                <button type="button" class="seg-btn" data-bot="strong">strong</button>
+                <button type="button" class="seg-btn" data-bot="easy" data-i18n="bot.easy">easy</button>
+                <button type="button" class="seg-btn" data-bot="medium" data-i18n="bot.medium">medium</button>
+                <button type="button" class="seg-btn" data-bot="strong" data-i18n="bot.strong">strong</button>
               </div>
             </div>
             <label class="coach-switch" id="coachSwitch" hidden>
               <input type="checkbox" id="coachToggle" />
-              <span>study coach: a hint on your turn</span>
+              <span data-i18n="open.coach">study coach: a hint on your turn</span>
             </label>
             <p class="hint" id="queueHint"></p>
           </div>
@@ -118,26 +124,26 @@
         </div>
 
         <div class="theme-row">
-          <span class="theme-label">Look</span>
+          <span class="theme-label" data-i18n="look.label">Look</span>
           <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Table style">
-            <button type="button" class="seg-btn theme-btn" data-theme="walnut"><i class="sw sw-walnut"></i>walnut</button>
-            <button type="button" class="seg-btn theme-btn" data-theme="club"><i class="sw sw-club"></i>club</button>
-            <button type="button" class="seg-btn theme-btn" data-theme="marble"><i class="sw sw-marble"></i>marble</button>
+            <button type="button" class="seg-btn theme-btn" data-theme="walnut"><i class="sw sw-walnut"></i><span data-i18n="theme.walnut">walnut</span></button>
+            <button type="button" class="seg-btn theme-btn" data-theme="club"><i class="sw sw-club"></i><span data-i18n="theme.club">club</span></button>
+            <button type="button" class="seg-btn theme-btn" data-theme="marble"><i class="sw sw-marble"></i><span data-i18n="theme.marble">marble</span></button>
           </div>
         </div>
 
-        <p class="foot">no ads. your name and password are all it takes.</p>
+        <p class="foot" data-i18n="foot">no ads. your name and password are all it takes.</p>
       </section>
 
       <!-- ---------------------------------------------------------- room -->
       <section id="room" class="screen">
         <header class="topbar">
           <div class="room-chip">
-            <span class="muted">room</span>
+            <span class="muted" data-i18n="room.room">room</span>
             <b id="codeLabel">·····</b>
             <span class="tc-chip" id="timeChip" hidden>—</span>
-            <button id="copyBtn" class="ghost" title="copy the invite link">copy link</button>
-            <button id="leaveBtn" class="ghost" title="back to the home screen">leave</button>
+            <button id="copyBtn" class="ghost" title="copy the invite link" data-i18n="room.copy" data-i18n-title="room.copyTitle">copy link</button>
+            <button id="leaveBtn" class="ghost" title="back to the home screen" data-i18n="room.leave" data-i18n-title="room.leaveTitle">leave</button>
           </div>
           <div class="topbar-right">
             <div class="theme-dots" id="themeDots" role="group" aria-label="Table style">
@@ -183,16 +189,16 @@
 
           <aside class="side">
             <div class="moves-panel">
-              <div class="moves-head">moves</div>
+              <div class="moves-head" data-i18n="moves.title">moves</div>
               <div id="moveList" class="move-list"></div>
             </div>
 
             <div class="panel chat-panel">
-              <div class="panel-head">table talk</div>
+              <div class="panel-head" data-i18n="chat.title">table talk</div>
               <div id="chatLog" class="chat-log"></div>
               <form id="chatForm" class="chat-form" autocomplete="off">
-                <input id="chatInput" maxlength="300" placeholder="say something…" />
-                <button class="btn tiny" type="submit">send</button>
+                <input id="chatInput" maxlength="300" placeholder="say something…" data-i18n-ph="chat.ph" />
+                <button class="btn tiny" type="submit" data-i18n="chat.send">send</button>
               </form>
             </div>
 

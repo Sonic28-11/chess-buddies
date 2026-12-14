@@ -1942,3 +1942,44 @@ input::placeholder {
   accent-color: var(--accent);
   flex: none;
 }
+
+/* ------------------------------------------------------------- the language */
+
+.lang-btn {
+  margin-top: 8px;
+  font-size: 12.5px;
+  padding: 4px 12px;
+  letter-spacing: 0.02em;
+}
+
+/* Arabic runs right to left, but a chess board never does: the squares, the
+   pieces and the coordinates keep their own order and geometry. */
+[dir="rtl"] .board,
+[dir="rtl"] .pieces,
+[dir="rtl"] .coords,
+[dir="rtl"] .arrows {
+  direction: ltr;
+}
+
+[dir="rtl"] .player-card .ptag {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .move-list .mv i {
+  margin-right: 0;
+  margin-left: 4px;
+}
+
+[dir="rtl"] body,
+[dir="rtl"] .brand h1,
+[dir="rtl"] .brand .tag,
+[dir="rtl"] .foot,
+[dir="rtl"] .panel-head,
+[dir="rtl"] .moves-head {
+  font-family: "Noto Sans Arabic", "Segoe UI", "Geeza Pro", "Tahoma", var(--font-ui);
+}
+
+[dir="rtl"] .brand h1 {
+  letter-spacing: 0;
+}
