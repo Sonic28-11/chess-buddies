@@ -424,6 +424,108 @@ try {
   ok(friendView.coach === false && friendView.hintStatus === 403, 'a friend is still refused the coach', friendView.hintStatus);
   ok(!/hint|suggest|bestmove/i.test(friendView.json), 'and nothing about it is in their state', friendView.json.slice(0, 160));
   ok(friendView.hasTrace === false, 'nor drawn on their board');
+
+  // ---- a queen comes off: one line over the board, the same for both players
+  const G = await newPage();
+  await G.goto(`${BASE}/?key=${ownerKey}`, { waitUntil: 'domcontentloaded' });
+  await sleep(300);
+  await G.type('#nameInput', 'Sonic28_11');
+  await G.type('#passInput', 'owner-pass-1');
+  await G.click('#createBtn');
+  await G.waitForSelector('#room.active', { timeout: 8000 });
+  const queenCode = (await text(G, '#codeLabel')).trim();
+  const H = await newPage();
+  await H.goto(`${BASE}/#${queenCode}`, { waitUntil: 'domcontentloaded' });
+  await H.type('#nameInput', 'Hoda');
+  await H.type('#passInput', 'hoda-pass-1');
+  await H.click('#joinBtn');
+  await H.waitForFunction(() => window.__cb.room && window.__cb.room.status === 'playing', { timeout: 8000 });
+  await move(G, H, 'e2', 'e4', 1);
+  await move(H, G, 'e7', 'e5', 2);
+  await move(G, H, 'd1', 'h5', 3);
+  await move(H, G, 'b8', 'c6', 4);
+  await move(G, H, 'h5', 'e5', 5);
+  await move(H, G, 'c6', 'e5', 6);
+  await sleep(350);
+  const banner = await G.evaluate(() => {
+    const el = document.querySelector('#queenBanner');
+    return {
+      hidden: el.hidden,
+      text: el.textContent.trim(),
+      dir: el.getAttribute('dir'),
+      arabic: /[\u0600-\u06FF]/.test(el.textContent),
+      onBoard: el.getBoundingClientRect().top > 0,
+    };
+  });
+  ok(banner.hidden === false && banner.onBoard, 'a queen capture puts a line over the board', banner);
+  ok(banner.dir === 'rtl' && banner.arabic, 'in Egyptian Arabic, right to left', banner);
+  ok(/Hoda/.test(banner.text) && /Sonic28_11/.test(banner.text), 'naming who took it and who lost it', banner.text);
+  const bannerH = await H.evaluate(() => {
+    const el = document.querySelector('#queenBanner');
+    return { hidden: el.hidden, text: el.textContent.trim() };
+  });
+  ok(bannerH.hidden === false && bannerH.text === banner.text, 'the other player reads the same line', bannerH.text);
+  await G.screenshot({ path: `${SHOTS}/28-queen-taken.png` });
+  await sleep(5300);
+  ok((await G.evaluate(() => document.querySelector('#queenBanner').hidden)) === true, 'and it clears itself after a few seconds');
+
+  // ---- motion: the piece glides on a smooth curve and lifts while it travels
+  const motion = await G.evaluate(() => {
+    const pc = document.querySelector('#pieces .pc');
+    const img = pc.querySelector('.pc-img');
+    const cs = getComputedStyle(pc);
+    const ics = getComputedStyle(img);
+    return {
+      pcDuration: cs.transitionDuration,
+      pcCurve: cs.transitionTimingFunction,
+      imgProps: ics.transitionProperty,
+      imgDuration: ics.transitionDuration,
+    };
+  });
+  ok(/0\.24s/.test(motion.pcDuration) && /cubic-bezier/.test(motion.pcCurve), 'pieces glide on a smooth curve', motion);
+  ok(/transform/.test(motion.imgProps) && /0\.24s/.test(motion.imgDuration), 'and the lift is animated too', motion);
+
+  // ---- a mate lights the whole board, and the panel waits a beat
+  const M = await newPage();
+  await M.goto(`${BASE}/?key=${ownerKey}`, { waitUntil: 'domcontentloaded' });
+  await sleep(300);
+  await M.type('#nameInput', 'Sonic28_11');
+  await M.type('#passInput', 'owner-pass-1');
+  await M.click('#createBtn');
+  await M.waitForSelector('#room.active', { timeout: 8000 });
+  const mateCode = (await text(M, '#codeLabel')).trim();
+  const N = await newPage();
+  await N.goto(`${BASE}/#${mateCode}`, { waitUntil: 'domcontentloaded' });
+  await N.type('#nameInput', 'Nour');
+  await N.type('#passInput', 'nour-pass-1');
+  await N.click('#joinBtn');
+  await N.waitForFunction(() => window.__cb.room && window.__cb.room.status === 'playing', { timeout: 8000 });
+  await move(M, N, 'f2', 'f3', 1);
+  await move(N, M, 'e7', 'e5', 2);
+  await move(M, N, 'g2', 'g4', 3);
+  await move(N, M, 'd8', 'h4', 4);
+  await M.waitForFunction(() => window.__cb.room.status === 'checkmate', { timeout: 9000 });
+  await sleep(300);
+  const glow = await M.evaluate(() => {
+    const holder = document.querySelector('#boardHolder');
+    const mated = [...document.querySelectorAll('#board .sq.mated')];
+    const overlay = document.querySelector('#boardOverlay');
+    return {
+      mate: holder.classList.contains('mate'),
+      holderAnim: getComputedStyle(holder).animationName,
+      matedCount: mated.length,
+      matedSquare: mated[0] ? mated[0].dataset.sq : null,
+      matedAnim: mated[0] ? getComputedStyle(mated[0], '::after').animationName : null,
+      overlayDelay: getComputedStyle(overlay).animationDelay,
+      overlayHidden: overlay.hidden,
+      text: overlay.textContent.replace(/\s+/g, ' ').trim(),
+    };
+  });
+  ok(glow.matedCount === 1 && glow.matedSquare === 'e1', 'only the mated king\'s square lights up', glow);
+  ok(glow.matedAnim === 'mateSquare', 'and it pulses', glow);
+  ok(glow.holderAnim === 'none', 'the rest of the board stays still', glow);
+  ok(glow.overlayDelay === '1.5s' && glow.overlayHidden === false && /checkmate/i.test(glow.text), 'the result panel waits a beat so the board is seen', glow);
+  await M.screenshot({ path: `${SHOTS}/29-mate-glow.png` });
 } catch (err) {
   console.error('crashed', err.message);
   fails.push('crash: ' + err.message);

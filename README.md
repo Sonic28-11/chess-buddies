@@ -208,6 +208,16 @@ in again with the key.
   the capture, read the same for spectators, and clear on a rematch.
 - **No sound.** The site is silent: there are no audio files, no WebAudio and no
   mute switch to look after.
+- **The feel.** Pieces glide on a 0.24s curve and lift slightly while they
+  travel; a captured piece shrinks as it fades. The last move, the picked piece,
+  the legal-move dots and the capture rings are the conventions everyone knows
+  from chess.com. On a mate the mated king's own square pulses gold and red
+  while the result panel waits a beat and a half, so the board is seen first.
+- **A queen comes off the board** and the table hears about it: one line in
+  Egyptian Arabic over the board for five seconds, cheering whoever took it and
+  ribbing whoever lost it. Both players read the same line (the pick is seeded
+  from the room and the move, not from the browser), and the pools live in
+  `public/lines.js` with the end-of-game ones.
 - **The board** draws its pieces in their own layer and moves them by transform,
   so a move glides, a captured piece fades out where it stood, and a phone
   composites the animation instead of re-laying-out sixty-four squares. The

@@ -1,5 +1,5 @@
 import { Chess } from '/vendor/chess.js';
-import { LINES, pickLine } from '/lines.js';
+import { LINES, pickLine, pickQueenLine } from '/lines.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -36,6 +36,8 @@ const S = {
   keepAlive: null,
   cheerKey: null,
   cheer: null,
+  moveSeen: null,
+  queenTimer: null,
   hintCooldownUntil: 0,
   // clocks
   skew: 0,
@@ -738,6 +740,8 @@ function applyState(st) {
   if (!st || !st.you) return;
   if (S.room && st.rev < S.rev) return;
   const prev = S.room;
+  const sameRoom = !!(prev && prev.code === st.code);
+  if (!sameRoom) S.moveSeen = null;
   const fenChanged = !prev || prev.fen !== st.fen;
   S.room = st;
   S.rev = st.rev;
@@ -750,6 +754,7 @@ function applyState(st) {
     S.resignArmed = 0;
   }
   render();
+  noteQueen(st);
   tickClocks();
   // Not only when the position changes: the opponent joining flips waiting ->
   // playing with the same fen, and that is the owner's very first turn.
@@ -821,6 +826,44 @@ function renderMaterial(r) {
     box.hidden = false;
     box.title = `taken from ${colorName(other)}`;
   }
+}
+
+/* ------------------------------------------------------------ the queen */
+
+// When a queen comes off the board the whole table hears about it: a line
+// cheering whoever took it and ribbing whoever lost it, over the board for a
+// few seconds. Only for a move that arrives while you are watching, never on
+// a reload or when you walk into a game already in progress.
+function noteQueen(r) {
+  const n = r.moves.length;
+  const prev = S.moveSeen;
+  S.moveSeen = n;
+  if (prev === null || prev === undefined || n <= prev) return;
+  for (let i = prev; i < n; i++) {
+    const m = r.moves[i];
+    if (!m || m.capture !== 'q') continue;
+    const other = m.color === 'w' ? 'b' : 'w';
+    const taker = (r.players[m.color] && r.players[m.color].name) || colorName(m.color);
+    const loser = (r.players[other] && r.players[other].name) || colorName(other);
+    // Both browsers pick the same line, so the table laughs at the same joke.
+    const seed = [...`${r.code}:${i}`].reduce((a, c) => a + c.charCodeAt(0), 0);
+    showQueen(pickQueenLine(taker, loser, seed));
+    break;
+  }
+}
+
+function showQueen(text) {
+  const el = $('#queenBanner');
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove('pop');
+  void el.offsetWidth; // restart the pop on a second queen in the same game
+  el.classList.add('pop');
+  clearTimeout(S.queenTimer);
+  S.queenTimer = setTimeout(() => {
+    el.hidden = true;
+  }, 5200);
 }
 
 /* ----------------------------------------------------------------- clock */
@@ -1056,6 +1099,12 @@ function placePiece(el, name, flip, animate) {
   if (!animate) el.classList.add('no-anim');
   el.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
   el.dataset.sq = name;
+  if (animate) {
+    // The piece lifts a touch as it travels, so a move reads as a move.
+    el.classList.add('moving');
+    clearTimeout(el.moveTimer);
+    el.moveTimer = setTimeout(() => el.classList.remove('moving'), 260);
+  }
   if (!animate) {
     void el.offsetWidth; // land it where it is before transitions come back
     el.classList.remove('no-anim');
@@ -1167,6 +1216,9 @@ function renderBoard() {
 
   renderCoords(flip);
 
+  const holder = $('#boardHolder');
+  if (holder) holder.classList.toggle('mate', r.status === 'checkmate');
+
   for (const cell of boardEl.children) {
     const name = cell.dataset.sq;
     const file = FILES.indexOf(name[0]);
@@ -1177,6 +1229,8 @@ function renderBoard() {
     cell.classList.toggle('target', targets.has(name));
     cell.classList.toggle('capture', targets.has(name) && !!sq);
     cell.classList.toggle('check', !!(r.check && sq && sq.type === 'k' && sq.color === r.turn));
+    // On a mate the mated king's square is the one that lights up.
+    cell.classList.toggle('mated', !!(r.status === 'checkmate' && sq && sq.type === 'k' && sq.color === r.turn));
     cell.classList.toggle('coach-from', !!(hint && hint.from === name));
     cell.classList.toggle('coach-to', !!(hint && hint.to === name));
     cell.classList.toggle('mine', !!(sq && sq.color === myColor && r.status === 'playing'));

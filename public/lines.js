@@ -86,3 +86,24 @@ export function pickLine(kind) {
   const pool = LINES[kind] || LINES.spectator;
   return pool[Math.floor(Math.random() * pool.length)];
 }
+
+// A queen comes off the board. Cheer whoever took it, rib whoever lost it,
+// and never be cruel about it: the loser is a friend at the same table.
+export const QUEEN_LINES = [
+  (taker, loser) => `${taker} خد الوزير بتاع ${loser}! ده مش شطرنج، ده سطو مسلح 😂`,
+  (taker, loser) => `الوزير ساب ${loser} ومشي مع ${taker}. خيانة من الطراز الأول 🕺`,
+  (taker, loser) => `${loser} كان بيدلّع وزيره… و${taker} دلوقتي بيلعب بيه 😭`,
+  (taker, loser) => `وزير ${loser} راح! ${taker} بيقول «تسلم إيدك» والباقي بيضحك 😅`,
+  (taker, loser) => `${taker} خد الوزير، و${loser} لسه بيدوّر عليه في البورد 🤡`,
+  (taker, loser) => `يا خبر أبيض! وزير ${loser} خلص، و${taker} بيعمل فيها محترم 😎`,
+  (taker, loser) => `${loser} دفع تمن الوزير؟ لأ، ${taker} خده ببلاش. يلا نكمل 🥲`,
+  (taker, loser) => `الوزير في جيب ${taker}! ${loser} كان بيحسبها صح وطلعت غلط 🙃`,
+  (taker, loser) => `${taker} بيقول لـ${loser}: «الوزير بتاعك كان تعبان، خد أجازة» 🏖️`,
+  (taker, loser) => `الطاولة كلها بتضحك: ${loser} ضيّع الوزير، و${taker} بياخد الأوسمة 🎖️`,
+];
+
+export function pickQueenLine(taker, loser, seed = 0) {
+  // Same seed, same line, so both players read the same joke.
+  const line = QUEEN_LINES[Math.abs(Math.trunc(seed)) % QUEEN_LINES.length];
+  return line(taker, loser);
+}
