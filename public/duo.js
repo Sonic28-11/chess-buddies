@@ -1,3 +1,5 @@
+import { sfx } from '/sfx.js';
+
 // The teaching system, built the way Duolingo builds one.
 //
 // Two screens: a path of lessons you walk down, and a lesson you play through.
@@ -938,7 +940,8 @@ function tapSquare(square) {
     paint();
     return;
   }
-  const legal = game.moves({ square: L.sel, verbose: true }).some((m) => m.to === square);
+  const move = game.moves({ square: L.sel, verbose: true }).find((m) => m.to === square);
+  const legal = !!move;
   if (!legal) {
     const piece = game.get(square);
     L.sel = piece && piece.color === 'w' ? square : null;
@@ -948,6 +951,9 @@ function tapSquare(square) {
   }
   L.answer = { from: L.sel, to: square };
   L.sel = null;
+  // The drill sounds like the board it is: a click, a knock when something is
+  // taken, the chime when the move is check.
+  sfx.play(move.san && move.san.startsWith('O-O') ? 'castle' : move.captured ? 'capture' : move.san && move.san.includes('+') ? 'check' : 'move');
   paint();
 }
 
