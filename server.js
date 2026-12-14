@@ -215,6 +215,37 @@ function recordResult(room) {
     }
   }
   saveSoon();
+  archiveGame(room, sides, res);
+}
+
+// Every finished game is kept on each human account, so it can be opened again
+// later with whatever Eslam said about it. Newest first, and capped: this lives
+// in the account record, not in a database of its own.
+function archiveGame(room, sides, res) {
+  const stamp = Date.now();
+  const id = `${room.code}-${stamp.toString(36)}`;
+  const moves = room.moves.map((m) => m.san);
+  for (const side of sides) {
+    if (!side.account) continue;
+    const foe = sides.find((x) => x.color !== side.color);
+    const entry = {
+      id,
+      code: room.code,
+      ts: stamp,
+      you: side.color,
+      foeName: foe ? foe.player.name : null,
+      foeKey: foe && foe.player.nameKey ? foe.player.nameKey : null,
+      foeBot: foe && foe.player.bot ? foe.player.bot : null,
+      moves,
+      result: { winner: res.winner || null, reason: res.reason || null },
+      timeControl: room.timeControl ? { minutes: room.timeControl.minutes, inc: room.timeControl.inc || 0 } : null,
+      teacher: room.teacher ? { review: room.review || [], grades: room.grades || null } : null,
+    };
+    if (!side.account.games) side.account.games = [];
+    side.account.games.unshift(entry);
+    if (side.account.games.length > 60) side.account.games.length = 60;
+  }
+  saveSoon();
 }
 
 /** The last room this account sat down in, so it can be offered back. */
@@ -1131,6 +1162,31 @@ async function handleApi(req, res, url) {
       opponentKey: foe ? foe.nameKey || null : null,
       teacher: !!room.teacher,
     });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/games') {
+    const account = accounts.get(session.account);
+    const games = ((account && account.games) || []).map((g) => ({
+      id: g.id,
+      ts: g.ts,
+      you: g.you,
+      foeName: g.foeName,
+      foeKey: g.foeKey || null,
+      foeBot: g.foeBot || null,
+      moves: g.moves.length,
+      result: g.result,
+      teacher: !!g.teacher,
+      timeControl: g.timeControl || null,
+    }));
+    return json(res, 200, { games });
+  }
+
+  if (req.method === 'GET' && url.pathname.startsWith('/api/games/')) {
+    const id = decodeURIComponent(url.pathname.slice('/api/games/'.length));
+    const account = accounts.get(session.account);
+    const game = ((account && account.games) || []).find((g) => g.id === id);
+    if (!game) return json(res, 404, { error: 'no such game' });
+    return json(res, 200, { game });
   }
 
   if (url.pathname === '/api/puzzles' && req.method === 'GET') {

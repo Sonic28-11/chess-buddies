@@ -5,6 +5,7 @@ import { explainMove } from '/teach.js';
 import { AREAS, lessonsFor, lessonText } from '/lessons.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 import { trainerCard } from '/trainer.js';
+import { openReplay } from '/replay.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -461,7 +462,7 @@ async function guard(fn) {
   }
 }
 
-const TABS = ['play', 'eslam', 'learn', 'friends', 'look'];
+const TABS = ['play', 'eslam', 'learn', 'archive', 'friends', 'look'];
 
 /** One section at a time, so nothing crowds anything else. */
 function openTab(name) {
@@ -474,7 +475,60 @@ function openTab(name) {
   for (const panel of document.querySelectorAll('.tab-panel')) {
     panel.hidden = panel.dataset.panel !== tab;
   }
+  if (tab === 'archive') renderArchive();
   window.scrollTo(0, 0);
+}
+
+/** Every finished game this account played, newest first. */
+async function renderArchive() {
+  const body = $('#archiveBody');
+  if (!body) return;
+  if (!S.me) {
+    body.textContent = t('arc.signIn');
+    return;
+  }
+  let games = [];
+  try {
+    const data = await api('GET', '/api/games');
+    games = data.games || [];
+  } catch {
+    body.textContent = t('arc.failed');
+    return;
+  }
+  if (!games.length) {
+    body.textContent = t('arc.empty');
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const g of games) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'arc-row';
+    const foe = g.foeKey ? t(g.foeKey) : g.foeBot ? t(`bot.${g.foeBot}`) : g.foeName || '—';
+    const won = g.result && g.result.winner === g.you;
+    const drew = !g.result || !g.result.winner;
+    const badge = document.createElement('span');
+    badge.className = `arc-badge ${drew ? 'draw' : won ? 'win' : 'loss'}`;
+    badge.textContent = drew ? t('arc.draw') : won ? t('arc.youWon') : t('arc.youLost');
+    const main = document.createElement('span');
+    main.className = 'arc-main';
+    main.textContent = t('arc.vs', { name: foe });
+    const meta = document.createElement('span');
+    meta.className = 'arc-meta';
+    const when = new Date(g.ts).toLocaleDateString(getLang() === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' });
+    meta.textContent = `${when} · ${t('arc.moves', { n: g.moves })}${g.teacher ? ' · ' + t('arc.hasNotes') : ''}`;
+    row.append(badge, main, meta);
+    row.addEventListener('click', async () => {
+      try {
+        const data = await api('GET', `/api/games/${encodeURIComponent(g.id)}`);
+        openReplay(data.game);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+    frag.appendChild(row);
+  }
+  body.replaceChildren(frag);
 }
 
 /** Wins, losses, draws and the rating, under the play card. */

@@ -46,6 +46,7 @@
           <button class="tab active" type="button" data-tab="play" data-i18n="tab.play">play</button>
           <button class="tab" type="button" data-tab="eslam" data-i18n="tab.eslam">Eslam</button>
           <button class="tab" type="button" data-tab="learn" data-i18n="tab.learn">learn</button>
+          <button class="tab" type="button" data-tab="archive" data-i18n="tab.archive">games</button>
           <button class="tab" type="button" data-tab="friends" data-i18n="tab.friends">friends</button>
           <button class="tab" type="button" data-tab="look" data-i18n="tab.look">look</button>
         </nav>
@@ -159,6 +160,14 @@
           </section>
 
           <!-- -------------------------------------------------------- friends -->
+          <section class="tab-panel" data-panel="archive" hidden>
+            <div class="card">
+              <h2 class="card-title" data-i18n="arc.title">your games</h2>
+              <p class="card-sub" data-i18n="arc.sub">every finished game, with what Eslam said about it.</p>
+              <div id="archiveBody" class="archive-body"></div>
+            </div>
+          </section>
+
           <section class="tab-panel" data-panel="friends" hidden>
             <div class="card">
               <div id="socialBox" class="social">
