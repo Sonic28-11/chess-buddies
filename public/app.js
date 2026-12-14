@@ -467,6 +467,26 @@ function openTab(name) {
   window.scrollTo(0, 0);
 }
 
+/** Wins, losses, draws and the rating, under the play card. */
+function paintRecord() {
+  const el = $('#recordLine');
+  if (!el) return;
+  const rec = S.social && S.social.record;
+  if (!S.me || !rec) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.replaceChildren();
+  const rating = document.createElement('span');
+  rating.className = 'record-rating';
+  rating.textContent = t('record.rating', { n: rec.rating });
+  const line = document.createElement('span');
+  line.textContent = t('record.line', { w: rec.wins, l: rec.losses, d: rec.draws });
+  el.appendChild(rating);
+  el.appendChild(line);
+}
+
 function paintAuth() {
   const signed = !!S.me;
   $('#whoBox').hidden = !signed;
@@ -852,6 +872,7 @@ async function loadSocial() {
   try {
     S.social = await api('GET', '/api/social');
     paintSocial();
+    paintRecord();
     await followAcceptedChallenge();
   } catch (err) {
     if (err.status === 401) {

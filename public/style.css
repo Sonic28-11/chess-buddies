@@ -2352,3 +2352,21 @@ input::placeholder {
   list-style: none;
   margin-inline-start: -12px;
 }
+
+.record-line {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: center;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.record-rating {
+  font-weight: 700;
+  color: var(--accent-strong);
+  font-size: 14px;
+}
+.record-line[hidden] {
+  display: none;
+}

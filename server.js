@@ -165,6 +165,58 @@ function pruneChallenges(now = Date.now()) {
   }
 }
 
+// Wins, losses, draws and a plain Elo, written once per finished game.
+const START_RATING = 1200;
+const BOT_RATING = { easy: 800, medium: 1200, strong: 1600, teacher: 1350 };
+
+function recordOf(account) {
+  if (!account.record) account.record = { wins: 0, losses: 0, draws: 0, rating: START_RATING };
+  if (!account.vs) account.vs = {};
+  return account.record;
+}
+
+function ratingOf(account) {
+  return account && account.record ? account.record.rating : START_RATING;
+}
+
+function expectedScore(a, b) {
+  return 1 / (1 + 10 ** ((b - a) / 400));
+}
+
+function recordResult(room) {
+  if (room.recorded) return;
+  if (!['checkmate', 'stalemate', 'draw', 'resigned', 'timeout'].includes(room.status)) return;
+  const seats = ['w', 'b'].filter((c) => room.players[c] && room.players[c].name);
+  if (seats.length < 2) return;
+  room.recorded = true;
+  const res = room.result || {};
+  const sides = seats.map((color) => {
+    const player = room.players[color];
+    const account = player.bot ? null : accounts.get(accountKey(player.name));
+    const rating = player.bot ? BOT_RATING[player.bot] || START_RATING : ratingOf(account);
+    return { color, player, account, rating };
+  });
+  for (const side of sides) {
+    if (!side.account) continue;
+    const record = recordOf(side.account);
+    const foe = sides.find((x) => x.color !== side.color);
+    const score = !res.winner ? 0.5 : res.winner === side.color ? 1 : 0;
+    if (score === 1) record.wins += 1;
+    else if (score === 0) record.losses += 1;
+    else record.draws += 1;
+    if (foe) {
+      const k = 24;
+      const delta = Math.round(k * (score - expectedScore(side.rating, foe.rating)));
+      record.rating = Math.max(400, record.rating + delta);
+      const vs = side.account.vs;
+      const key = accountKey(foe.player.name);
+      if (!vs[key]) vs[key] = { wins: 0, losses: 0, draws: 0 };
+      vs[key][score === 1 ? 'wins' : score === 0 ? 'losses' : 'draws'] += 1;
+    }
+  }
+  saveSoon();
+}
+
 function socialState(account) {
   ensureSocial(account);
   pruneChallenges();
@@ -183,7 +235,12 @@ function socialState(account) {
   return {
     name: account.name,
     isOwner: !!account.isOwner,
-    friends: account.friends.map((k) => ({ name: nameOf(k) })),
+    record: recordOf(account),
+    friends: account.friends.map((k) => {
+      const friend = accounts.get(k);
+      const vs = account.vs && account.vs[k] ? account.vs[k] : null;
+      return { name: nameOf(k), rating: friend ? ratingOf(friend) : null, record: friend && friend.record ? friend.record : null, vs };
+    }),
     incoming: account.incoming.map((k) => ({ name: nameOf(k) })),
     outgoing: account.outgoing.map((k) => ({ name: nameOf(k) })),
     challenges: { incoming: incomingChallenges, outgoing: outgoingChallenges },
@@ -490,6 +547,7 @@ function checkFlag(room, now = Date.now()) {
   room.clock.turnStartedAt = null;
   room.status = 'timeout';
   room.result = { winner: other(turn), reason: 'timeout', flag: turn };
+  recordResult(room);
   return true;
 }
 
@@ -678,7 +736,10 @@ function applyMove(room, mv) {
     mate: room.status === 'checkmate',
   });
   if (room.status === 'playing') clockCharge(room, mv.color);
-  else clockStop(room);
+  else {
+    clockStop(room);
+    recordResult(room);
+  }
   room.rematch = { w: false, b: false };
   broadcast(room);
 }
@@ -1445,6 +1506,7 @@ async function handleApi(req, res, url) {
     room.status = 'resigned';
     room.result = { winner: other(seat), reason: 'resignation' };
     clockStop(room);
+    recordResult(room);
     broadcast(room);
     return json(res, 200, roomState(room, session));
   }
@@ -1505,6 +1567,7 @@ async function handleApi(req, res, url) {
       room.result = { winner: null, reason: 'agreement' };
       room.draw = { w: false, b: false };
       clockStop(room);
+      recordResult(room);
     }
     broadcast(room);
     return json(res, 200, roomState(room, session));
