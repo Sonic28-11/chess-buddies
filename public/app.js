@@ -1236,6 +1236,21 @@ function renderPlayers(r) {
 function fillCard(el, r, color, isMe) {
   const p = r.players[color];
   el.querySelector('.pname').textContent = p ? (p.nameKey ? t(p.nameKey) : p.name) : t('card.waiting');
+  // the teacher's seat shows his face instead of the plain online dot
+  const isTeacher = !!(p && p.nameKey === 'teacher.name');
+  let face = el.querySelector('.pface');
+  if (isTeacher) {
+    if (!face) {
+      face = document.createElement('img');
+      face.className = 'pface';
+      face.setAttribute('alt', '');
+      el.insertBefore(face, el.querySelector('.pname'));
+    }
+    if (face.getAttribute('src') !== TEACHER_AVATAR) face.setAttribute('src', TEACHER_AVATAR);
+  } else if (face) {
+    face.remove();
+  }
+  el.classList.toggle('has-face', isTeacher);
   el.classList.toggle('online', !!(p && p.online));
   el.classList.toggle('turn', r.status === 'playing' && r.turn === color);
   const tags = [colorName(color)];
@@ -1490,7 +1505,7 @@ function renderMoves(r) {
 
 // The avatar is one file: drop a new picture at this path and the teacher
 // wears it everywhere, in the room and in the chat.
-const TEACHER_AVATAR = '/teacher-avatar.svg';
+const TEACHER_AVATAR = '/teacher-avatar.png';
 
 /** What the teacher says, in the language on screen. */
 function teacherText(m) {

@@ -68,15 +68,22 @@ const greeted = await page.evaluate(() => ({
   name: document.querySelector('.teacher-name').textContent.trim(),
   face: (() => {
     const img = document.querySelector('#teacherFace');
-    return { src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0 };
+    return { src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0, w: img.naturalWidth };
   })(),
   seat: document.querySelector('#topPlayer .pname').textContent.trim(),
+  seatFace: (() => {
+    const f = document.querySelector('#topPlayer .pface');
+    return f ? { src: f.getAttribute('src'), loaded: f.complete && f.naturalWidth > 0 } : null;
+  })(),
+  dotHidden: getComputedStyle(document.querySelector('#topPlayer .dot')).display,
   chat: document.querySelector('#chatLog').innerText.replace(/\s+/g, ' ').trim(),
   overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
 }));
 ok(greeted.strip && /[\u0600-\u06FF]/.test(greeted.line), 'he greets the player in Egyptian Arabic as soon as the game opens', greeted.line);
 ok(greeted.name === 'المهندس', 'and introduces himself by name', greeted.name);
-ok(greeted.face.loaded, 'his face is drawn beside him', greeted.face);
+ok(greeted.face.loaded && greeted.face.src === '/teacher-avatar.png', 'his own picture is drawn beside him', greeted.face);
+ok(greeted.seatFace && greeted.seatFace.loaded && greeted.seatFace.src === '/teacher-avatar.png', 'and on his seat at the board', greeted.seatFace);
+ok(greeted.dotHidden === 'none', 'where the plain online dot used to be', greeted.dotHidden);
 ok(greeted.seat === 'المهندس', 'his seat on the board carries the same name', greeted.seat);
 ok(/[\u0600-\u06FF]/.test(greeted.chat), 'the greeting is in the table talk too', greeted.chat.slice(0, 80));
 ok(greeted.overflow, 'the room still fits a 390px phone');
