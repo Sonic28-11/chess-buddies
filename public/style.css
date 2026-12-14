@@ -47,6 +47,8 @@
 
   --sq-light: #ebd8b6;
   --sq-dark: #9a6741;
+  --coord-ink: #f4efe3;
+  --coord-bg: rgba(6, 12, 16, 0.5);
   --grain:
     radial-gradient(130% 80% at 20% -10%, rgba(255, 255, 255, 0.1), transparent 65%),
     repeating-linear-gradient(
@@ -225,6 +227,8 @@
   --hint: #4a7f6a;
   --hint-soft: rgba(74, 127, 106, 0.12);
 
+  --coord-ink: #201f1d;
+  --coord-bg: rgba(255, 255, 255, 0.82);
   --sq-light: #f9f6f0;
   --sq-dark: #cdc5b2;
   --grain:
@@ -1045,14 +1049,14 @@ input::placeholder {
 
 .coords span {
   position: absolute;
-  font-size: calc(var(--sq) * 0.155);
+  font-size: calc(var(--sq) * 0.19);
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 0 3px;
   border-radius: 3px;
-  color: rgba(255, 252, 246, 0.9);
-  background: rgba(24, 16, 9, 0.34);
+  color: var(--coord-ink);
+  background: var(--coord-bg);
 }
 
 .coords .cf {
