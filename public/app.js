@@ -355,6 +355,7 @@ async function boot() {
   const woke = await wakeUp();
   if (!woke) await loadMe();
   paintAuth();
+  if (S.me) checkResume();
   if (S.me) {
     loadSocial();
     startSocialPolling();
