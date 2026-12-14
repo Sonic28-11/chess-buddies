@@ -409,6 +409,12 @@ function makeCode() {
   return code;
 }
 
+/** The local calendar day, so a streak counts days the way the phone does. */
+function dayKey(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 function json(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -1232,6 +1238,46 @@ async function handleApi(req, res, url) {
       saveSoon();
     }
     return json(res, 200, { solved: Object.keys(account.puzzles) });
+  }
+
+  // ---- the lesson path ---------------------------------------------------
+  // XP, the streak and which lessons are done, kept per account so the path
+  // carries on from the same node on any phone. The server decides the XP and
+  // the streak, so a replayed lesson cannot farm either.
+
+  if (url.pathname === '/api/learn' && req.method === 'GET') {
+    const account = accounts.get(session.account);
+    const learn = (account && account.learn) || {};
+    return json(res, 200, {
+      xp: learn.xp || 0,
+      streak: learn.streak || 0,
+      lastDay: learn.lastDay || null,
+      done: learn.done || {},
+    });
+  }
+
+  if (url.pathname === '/api/learn' && req.method === 'POST') {
+    const account = accounts.get(session.account);
+    if (!account) return json(res, 401, { error: 'sign in first' });
+    const node = String(body.node || '');
+    if (!/^u[1-3]l[1-4]$/.test(node)) return json(res, 400, { error: 'unknown lesson' });
+    if (!account.learn) account.learn = { xp: 0, streak: 0, lastDay: null, done: {} };
+    const learn = account.learn;
+    if (!learn.done) learn.done = {};
+    let earned = 0;
+    if (!learn.done[node]) {
+      earned = 10 + (body.perfect ? 5 : 0);
+      learn.done[node] = Date.now();
+      learn.xp = (learn.xp || 0) + earned;
+    }
+    const today = dayKey(new Date());
+    if (learn.lastDay !== today) {
+      const yesterday = dayKey(new Date(Date.now() - 86400000));
+      learn.streak = learn.lastDay === yesterday ? (learn.streak || 0) + 1 : 1;
+      learn.lastDay = today;
+    }
+    saveSoon();
+    return json(res, 200, { xp: learn.xp, streak: learn.streak, earned, done: learn.done });
   }
 
   if (req.method === 'GET' && url.pathname === '/api/me') {
