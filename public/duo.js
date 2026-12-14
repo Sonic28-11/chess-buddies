@@ -757,11 +757,13 @@ function positionLine(s) {
   const fen = stepFen(s);
   const sum = boardSummary(Chess, fen);
   if (!sum) return t('duo.turnHint');
+  const theirsText = listPieces(sum.theirs);
   const vars = {
     mine: listPieces(sum.mine) || '—',
-    theirs: listPieces(sum.theirs) || '—',
+    theirs: theirsText || '',
     king: sum.theirKing,
   };
+  if (!theirsText && sum.theirKing) return t('duo.posSolo', { king: sum.theirKing });
   const loose = (sum.theirHanging || [])[0];
   const base = sayOnce('duo.pos', 3, vars, fen);
   if (loose) {
