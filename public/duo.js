@@ -16,6 +16,7 @@ import { Chess } from '/vendor/chess.js';
 import { pieceImg } from '/pieces.js';
 import { t, getLang } from '/i18n.js';
 import { PUZZLES } from '/puzzles.js';
+import { boardSummary } from '/coach.js';
 
 const FILES = 'abcdefgh';
 const PUZZLES_PER_LESSON = 4;
@@ -722,14 +723,68 @@ function stepFen(s) {
   return s.puzzle ? s.puzzle.fen : s.fen || '';
 }
 
+
+const PIECE_KEY = { p: 'piece.p', n: 'piece.n', b: 'piece.b', r: 'piece.r', q: 'piece.q', k: 'piece.k' };
+
+function pieceWord(type) {
+  return t(PIECE_KEY[type] || 'piece.p');
+}
+
+function seedOf(text) {
+  let h = 2166136261;
+  for (const ch of String(text || '')) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+/** One wording out of a family, chosen by the position so it is stable but not canned. */
+function sayOnce(family, count, vars, seed) {
+  const n = (seedOf(`${seed}:${family}`) % count) + 1;
+  return t(`${family}.${n}`, vars);
+}
+
+function listPieces(items, limit = 3) {
+  return items
+    .slice(0, limit)
+    .map((p) => `${pieceWord(p.type)} في ${p.square}`)
+    .join(' و');
+}
+
+/** What is actually on the board in front of him, not a sentence from a drawer. */
+function positionLine(s) {
+  const fen = stepFen(s);
+  const sum = boardSummary(Chess, fen);
+  if (!sum) return t('duo.turnHint');
+  const vars = {
+    mine: listPieces(sum.mine) || '—',
+    theirs: listPieces(sum.theirs) || '—',
+    king: sum.theirKing,
+  };
+  const loose = (sum.theirHanging || [])[0];
+  const base = sayOnce('duo.pos', 3, vars, fen);
+  if (loose) {
+    return `${base} ${t('duo.posLoose', { piece: pieceWord(loose.type), square: loose.square })}`;
+  }
+  return base;
+}
+
+function hintLine(s) {
+  const sum = boardSummary(Chess, stepFen(s));
+  const loose = sum && (sum.theirHanging || [])[0];
+  if (loose) return t('duo.hintLoose', { piece: pieceWord(loose.type), square: loose.square });
+  return t('duo.reachHint');
+}
+
 function bubbleText(s) {
   if (s.kind === 'concept') return s.body || '';
   if (s.kind === 'reach') {
-    return L.hint ? t('duo.reachHint') : t('duo.reachTurn');
+    return L.hint ? hintLine(s) : positionLine(s);
   }
   const p = s.puzzle;
-  if (L.hint) return t(`pz.hint${p.theme ? p.theme[0].toUpperCase() + p.theme.slice(1) : 'Any'}`);
-  return t('duo.turnHint');
+  if (L.hint) return hintLine(s);
+  return positionLine(s);
 }
 
 function bodyHTML(s) {
