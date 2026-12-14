@@ -326,6 +326,8 @@ async function boot() {
     });
   }
   $('#resignBtn').addEventListener('click', resign);
+  $('#drawBtn').addEventListener('click', () => gentle('draw'));
+  $('#takebackBtn').addEventListener('click', () => gentle('takeback'));
   $('#rematchBtn').addEventListener('click', rematch);
 
   document.addEventListener('keydown', (e) => {
@@ -1221,6 +1223,7 @@ function render() {
   renderTeacher(r);
   renderChat(r);
   renderButtons(r);
+  renderGentle(r);
   renderOverlay(r);
 }
 
@@ -1228,6 +1231,19 @@ function render() {
 function playerName(p, fallback) {
   if (!p) return fallback;
   return p.nameKey ? t(p.nameKey) : p.name;
+}
+
+const DRAW_REASONS = {
+  agreement: 'draw.agreement',
+  'insufficient material': 'draw.material',
+  'threefold repetition': 'draw.repetition',
+  'fifty-move rule': 'draw.fifty',
+  stalemate: 'draw.stalemate',
+  draw: 'draw.draw',
+};
+
+function drawReason(reason) {
+  return t(DRAW_REASONS[reason] || 'draw.draw');
 }
 
 function colorName(c) {
@@ -1274,7 +1290,7 @@ function renderStatus(r) {
   } else if (res.winner) {
     el.textContent = `${t(`overlay.${r.status === 'resigned' ? 'resignation' : r.status === 'checkmate' ? 'checkmate' : 'draw'}`)} — ${t('status.wins', { who: colorName(res.winner) })}`;
   } else {
-    el.textContent = t('status.draw', { reason: res.reason || r.status });
+    el.textContent = t('status.draw', { reason: drawReason(res.reason || r.status) });
   }
   el.classList.add('alert');
 }
@@ -1607,6 +1623,14 @@ function renderChat(r) {
       el.appendChild(d);
       continue;
     }
+    if (m.kind === 'decline') {
+      const d = document.createElement('div');
+      d.className = 'sys';
+      const who = r.players.w && r.players.w.name === m.name ? 'w' : 'b';
+      d.textContent = `${playerName(r.players[who], m.name)} ${t(m.what === 'takeback' ? 'chat.declinedTakeback' : 'chat.declinedDraw')}`;
+      el.appendChild(d);
+      continue;
+    }
     if (m.teacher) {
       const d = document.createElement('div');
       d.className = 'msg teacher';
@@ -1633,6 +1657,36 @@ function renderChat(r) {
     el.appendChild(d);
   }
   if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+function renderGentle(r) {
+  const box = $('#gentleActions');
+  const hint = $('#gentleHint');
+  if (!box || !hint) return;
+  const seat = r.you.color;
+  const mine = seat === 'w' || seat === 'b';
+  const over = ['checkmate', 'stalemate', 'draw', 'resigned', 'timeout'].includes(r.status);
+  box.hidden = !mine || over;
+  if (box.hidden) {
+    hint.hidden = true;
+    return;
+  }
+  const foe = seat === 'w' ? 'b' : 'w';
+  const draw = r.draw || {};
+  const back = r.takeback || {};
+  const drawBtn = $('#drawBtn');
+  const backBtn = $('#takebackBtn');
+  drawBtn.textContent = draw[foe] ? t('btn.drawAccept') : draw[seat] ? t('btn.drawWaiting') : t('btn.draw');
+  drawBtn.disabled = !!draw[seat] && !draw[foe];
+  backBtn.textContent = back[foe] ? t('btn.takebackAccept') : back[seat] ? t('btn.takebackWaiting') : t('btn.takeback');
+  backBtn.disabled = (!!back[seat] && !back[foe]) || r.moves.length === 0;
+  let line = '';
+  if (draw[foe]) line = t('gentle.drawTheirs');
+  else if (draw[seat]) line = t('gentle.drawMine');
+  else if (back[foe]) line = t('gentle.takebackTheirs');
+  else if (back[seat]) line = t('gentle.takebackMine');
+  hint.textContent = line;
+  hint.hidden = !line;
 }
 
 function renderButtons(r) {
@@ -1816,6 +1870,26 @@ function pickPromotion(color) {
     }
     box.hidden = false;
   });
+}
+
+// A draw offer or a takeback: ask, accept, or take it back if they asked.
+async function gentle(what) {
+  if (!S.code || !S.room) return;
+  const seat = S.room.you.color;
+  if (seat !== 'w' && seat !== 'b') return;
+  const foe = seat === 'w' ? 'b' : 'w';
+  const pending = S.room[what] && S.room[what][foe];
+  try {
+    if (pending) {
+      await api('POST', `/api/rooms/${S.code}/${what}`, { action: 'accept' });
+      if (what === 'takeback') toast(t('toast.takebackDone'));
+    } else {
+      await api('POST', `/api/rooms/${S.code}/${what}`, { action: 'offer' });
+      toast(t(what === 'draw' ? 'toast.drawOffered' : 'toast.takebackOffered'));
+    }
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 async function sayQuick(key) {

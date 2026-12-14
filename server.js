@@ -234,6 +234,8 @@ function newRoomObject(data) {
     waiters: [],
     lastSeen: {},
     timeControl,
+    draw: { w: false, b: false },
+    takeback: { w: false, b: false },
     clock: data.clock && typeof data.clock.w === 'number'
       ? { w: data.clock.w, b: data.clock.b, turnStartedAt: null }
       : { w: timeControl.ms || 0, b: timeControl.ms || 0, turnStartedAt: null },
@@ -552,6 +554,8 @@ function roomState(room, session) {
         : null,
     },
     teacher: room.teacher || null,
+    draw: room.draw || { w: false, b: false },
+    takeback: room.takeback || { w: false, b: false },
     rematch: room.rematch,
     chat: room.chat.slice(-60),
     you: session
@@ -1449,6 +1453,79 @@ async function handleApi(req, res, url) {
       clockStart(room);
       room.chat.push({ system: true, key: 'chat.rematch', text: 'Rematch. Colours swapped.', ts: Date.now() });
       scheduleBotMove(room);
+    }
+    broadcast(room);
+    return json(res, 200, roomState(room, session));
+  }
+
+  if (req.method === 'POST' && action === 'draw') {
+    if (!seat) return json(res, 403, { error: 'spectators cannot move' });
+    if (room.status !== 'playing') return json(res, 409, { error: 'game is over' });
+    const foe = other(seat);
+    const how = body.action === 'decline' ? 'decline' : 'ask';
+    if (how === 'decline') {
+      room.draw = { w: false, b: false };
+      broadcast(room);
+      return json(res, 200, roomState(room, session));
+    }
+    room.draw[seat] = true;
+    // A bot answers for itself: a dead level position is a draw, anything else
+    // is not. It never makes the player wait.
+    const foePlayer = room.players[foe];
+    if (foePlayer && foePlayer.bot) {
+      const out = await askEngine(room.chess.fen(), 400, null);
+      const score = out && out.result ? Math.abs(out.result.score) : 999;
+      if (score <= 40) {
+        room.draw[foe] = true;
+      } else {
+        room.draw = { w: false, b: false };
+        room.chat.push({ name: foePlayer.name, nameKey: foePlayer.nameKey, teacher: !!room.teacher, kind: 'decline', what: 'draw', ts: Date.now() });
+        broadcast(room);
+        return json(res, 200, roomState(room, session));
+      }
+    }
+    if (room.draw.w && room.draw.b) {
+      room.status = 'draw';
+      room.result = { winner: null, reason: 'agreement' };
+      room.draw = { w: false, b: false };
+      clockStop(room);
+    }
+    broadcast(room);
+    return json(res, 200, roomState(room, session));
+  }
+
+  if (req.method === 'POST' && action === 'takeback') {
+    if (!seat) return json(res, 403, { error: 'spectators cannot move' });
+    if (room.status !== 'playing') return json(res, 409, { error: 'game is over' });
+    const foe = other(seat);
+    if (body.action === 'decline') {
+      room.takeback = { w: false, b: false };
+      broadcast(room);
+      return json(res, 200, roomState(room, session));
+    }
+    // Asking is only for the side to move; answering is for anyone.
+    if (!room.takeback[foe] && room.chess.turn() !== seat) return json(res, 409, { error: 'not your turn' });
+    room.takeback[seat] = true;
+    const foePlayer = room.players[foe];
+    if (foePlayer && foePlayer.bot) room.takeback[foe] = true;
+    if (room.takeback.w && room.takeback.b) {
+      // Take the asker's move and the reply off, so they are to move again.
+      const asker = room.takeback.w ? 'w' : 'b';
+      const plies = Math.min(2, room.moves.length);
+      for (let i = 0; i < plies; i++) {
+        room.chess.undo();
+        room.moves.pop();
+      }
+      while (room.moves.length && room.chess.turn() !== asker) {
+        room.chess.undo();
+        room.moves.pop();
+      }
+      room.takeback = { w: false, b: false };
+      room.rematch = { w: false, b: false };
+      room.status = 'playing';
+      room.result = null;
+      if (room.clock) room.clock.turnStartedAt = Date.now();
+      refreshStatus(room);
     }
     broadcast(room);
     return json(res, 200, roomState(room, session));
