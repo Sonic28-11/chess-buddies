@@ -419,14 +419,24 @@ function clockOn(room) {
   return !!(room.timeControl && room.timeControl.ms > 0 && room.clock);
 }
 
+// The increment, in seconds, added to a side's clock after each of its moves.
+// Zero means the plain clock the site has always had.
+function parseIncrement(body) {
+  const raw = body ? body.inc : undefined;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(60, n);
+}
+
 function parseTimeControl(body) {
   const raw = body ? (body.time !== undefined ? body.time : body.minutes) : undefined;
+  const inc = parseIncrement(body);
   if (raw === 0 || raw === '0' || raw === 'none' || raw === 'off' || raw === null) {
-    return { minutes: 0, ms: 0 };
+    return { minutes: 0, ms: 0, inc: 0 };
   }
   const n = Number(raw);
-  if (Number.isFinite(n) && TIME_CHOICES.includes(n)) return { minutes: n, ms: n * 60 * 1000 };
-  return { minutes: DEFAULT_MINUTES, ms: DEFAULT_MINUTES * 60 * 1000 };
+  if (Number.isFinite(n) && TIME_CHOICES.includes(n)) return { minutes: n, ms: n * 60 * 1000, inc };
+  return { minutes: DEFAULT_MINUTES, ms: DEFAULT_MINUTES * 60 * 1000, inc };
 }
 
 // What a side has left right now. The side to move is charged for the time since
@@ -464,7 +474,8 @@ function clockCharge(room, mover) {
   if (!clockOn(room)) return;
   const now = Date.now();
   const spent = room.clock.turnStartedAt ? Math.max(0, now - room.clock.turnStartedAt) : 0;
-  room.clock[mover] = Math.max(0, Number(room.clock[mover] || 0) - spent);
+  const left = Math.max(0, Number(room.clock[mover] || 0) - spent);
+  room.clock[mover] = left + (room.timeControl.inc || 0) * 1000;
   room.clock.turnStartedAt = now;
 }
 
@@ -485,6 +496,7 @@ function clockJson(room) {
   return {
     enabled: true,
     minutes: room.timeControl.minutes,
+    inc: room.timeControl.inc || 0,
     w: remainingMs(room, 'w'),
     b: remainingMs(room, 'b'),
     running: room.status === 'playing',
@@ -528,7 +540,7 @@ function roomState(room, session) {
     check: chess.isCheck(),
     status: room.status,
     result: room.result,
-    timeControl: { minutes: room.timeControl ? room.timeControl.minutes : 0 },
+    timeControl: { minutes: room.timeControl ? room.timeControl.minutes : 0, inc: room.timeControl ? room.timeControl.inc || 0 : 0 },
     clock: clockJson(room),
     serverNow: Date.now(),
     players: {
@@ -1322,7 +1334,7 @@ async function handleApi(req, res, url) {
     room.players[chosen] = { id: session.id, name: session.name };
     rooms.set(code, room);
     broadcast(room);
-    return json(res, 200, { code, color: chosen, timeControl: { minutes: timeControl.minutes } });
+    return json(res, 200, { code, color: chosen, timeControl: { minutes: timeControl.minutes, inc: timeControl.inc || 0 } });
   }
 
   const m = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{4,8})(\/[a-z-]+)?$/);
@@ -1421,6 +1433,9 @@ async function handleApi(req, res, url) {
     if (!seat) return json(res, 403, { error: 'spectators cannot rematch' });
     if (room.status === 'playing' || room.status === 'waiting') return json(res, 409, { error: 'game still going' });
     room.rematch[seat] = true;
+    // A bot has no opinion: asking for another game is the whole answer.
+    const foe = room.players[other(seat)];
+    if (foe && foe.bot) room.rematch[other(seat)] = true;
     if (room.rematch.w && room.rematch.b) {
       const { w, b } = room.players;
       room.players = { w: b, b: w };
@@ -1429,6 +1444,7 @@ async function handleApi(req, res, url) {
       room.status = 'playing';
       room.result = null;
       room.rematch = { w: false, b: false };
+      if (room.teacher) room.teacher = { seat: room.teacher.human, human: room.teacher.seat };
       clockReset(room);
       clockStart(room);
       room.chat.push({ system: true, key: 'chat.rematch', text: 'Rematch. Colours swapped.', ts: Date.now() });

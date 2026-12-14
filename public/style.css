@@ -2240,3 +2240,13 @@ input::placeholder {
   display: block;
   box-shadow: 0 3px 10px rgba(36, 26, 18, 0.2);
 }
+
+.inc-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.inc-pick .seat-label {
+  flex: 0 0 auto;
+}

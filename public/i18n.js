@@ -50,6 +50,9 @@ const EN = {
   'time.each': '{n} minutes each',
   'time.eachOne': '1 minute each',
   'time.noneNote': 'no clock, play at ease',
+  'time.incLabel': 'add per move',
+  'time.incNone': 'none',
+  'time.incShort': '+{n}s a move',
 
   'room.create': 'Create a room',
   'or.join': 'or join one',
@@ -268,6 +271,9 @@ const AR = {
   'time.each': '{n} دقايق لكل واحد',
   'time.eachOne': 'دقيقة لكل واحد',
   'time.noneNote': 'من غير وقت، العب على راحتك',
+  'time.incLabel': 'زيادة بعد كل نقلة',
+  'time.incNone': 'من غير',
+  'time.incShort': '+{n} ثانية كل نقلة',
 
   'room.create': 'اعمل غرفة',
   'or.join': 'أو ادخل غرفة بكود',

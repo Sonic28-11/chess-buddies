@@ -8,6 +8,7 @@ import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
 const TIMES = [1, 3, 5, 10, 15, 30, 0];
+const INCS = [0, 2, 5];
 const THEMES = ['walnut', 'club', 'marble'];
 const THEME_LABEL = { walnut: 'walnut and ivory', club: "gentlemen's club", marble: 'marble and gold' };
 const THEME_CHROME = { walnut: '#241a12', club: '#0a1712', marble: '#f6f3ec' };
@@ -30,6 +31,11 @@ const S = {
     const raw = localStorage.getItem('cb.time');
     const stored = raw === null || raw === '' ? NaN : Number(raw);
     return TIMES.includes(stored) ? stored : 10;
+  })(),
+  inc: (() => {
+    const raw = localStorage.getItem('cb.inc');
+    const stored = raw === null || raw === '' ? NaN : Number(raw);
+    return INCS.includes(stored) ? stored : 0;
   })(),
   ws: null,
   wsOk: false,
@@ -236,6 +242,18 @@ async function boot() {
     localStorage.setItem('cb.time', String(S.time));
     paintTime();
   });
+  const incSeg = $('#incSeg');
+  if (incSeg) {
+    incSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      const next = Number(btn.dataset.inc);
+      if (!INCS.includes(next)) return;
+      S.inc = next;
+      localStorage.setItem('cb.inc', String(S.inc));
+      paintTime();
+    });
+  }
   paintTime();
   paintTheme();
   for (const box of ['#themeSeg', '#themeDots']) {
@@ -359,10 +377,13 @@ function paintTime() {
   for (const btn of seg.querySelectorAll('.seg-btn')) {
     btn.classList.toggle('active', Number(btn.dataset.time) === S.time);
   }
+  for (const btn of document.querySelectorAll('#incSeg .seg-btn')) {
+    btn.classList.toggle('active', Number(btn.dataset.inc) === S.inc);
+  }
   const note = $('#timeNote');
   if (note) {
     if (S.time === 0) note.textContent = t('time.noneNote');
-    else note.textContent = minutesEach(S.time);
+    else note.textContent = minutesEach(S.time) + (S.inc ? ` · ${t('time.incShort', { n: S.inc })}` : '');
     for (const btn of document.querySelectorAll('#timeSeg .seg-btn[data-time]')) {
       const n = Number(btn.dataset.time);
       btn.textContent = n === 0 ? t('time.none') : minutes(n);
@@ -581,7 +602,7 @@ async function signOut() {
 
 async function createRoom() {
   await ensureSignedIn();
-  const data = await api('POST', '/api/rooms', { color: S.color, time: S.time });
+  const data = await api('POST', '/api/rooms', { color: S.color, time: S.time, inc: S.inc });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
   toast(t('toast.roomCreated', { code: data.code }));
@@ -617,14 +638,14 @@ async function openMatched(code) {
 
 async function playTeacher() {
   await ensureSignedIn();
-  const data = await api('POST', '/api/teacher', { color: S.color === 'b' ? 'b' : 'w', time: S.time });
+  const data = await api('POST', '/api/teacher', { color: S.color === 'b' ? 'b' : 'w', time: S.time, inc: S.inc });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
 }
 
 async function playBot(level) {
   await ensureSignedIn();
-  const data = await api('POST', '/api/bot', { level, color: S.color, time: S.time });
+  const data = await api('POST', '/api/bot', { level, color: S.color, time: S.time, inc: S.inc });
   const st = await api('GET', `/api/rooms/${data.code}`);
   enterRoom(data.code, st);
   toast(t('toast.bot', { level: t(`bot.${level}`) }));
@@ -878,7 +899,7 @@ async function sendChallenge(name) {
     toast(t('toast.alreadyWaiting', { name }));
     return;
   }
-  await socialAction('/api/challenges', { name, time: S.time, color: S.color });
+  await socialAction('/api/challenges', { name, time: S.time, inc: S.inc, color: S.color });
   const still = (S.social && S.social.challenges.outgoing) || [];
   if (still.some((c) => c.to === name && c.state === 'open')) {
     toast(t('toast.challengeSent', { name, time: timeWords(S.time) }));
@@ -1647,10 +1668,10 @@ function cheerFor(r) {
 function renderOverlay(r) {
   const el = $('#boardOverlay');
   if (r.status === 'waiting') {
-    const tc =
-      r.timeControl && r.timeControl.minutes
-        ? t('time.each', { n: r.timeControl.minutes })
-        : t('time.none');
+    const tc = r.timeControl && r.timeControl.minutes
+      ? t('time.each', { n: r.timeControl.minutes }) +
+        (r.timeControl.inc ? ` · ${t('time.incShort', { n: r.timeControl.inc })}` : '')
+      : t('time.none');
     el.innerHTML = `<div><div class="big">${t('overlay.shareCode')}</div>${r.code}<br><span style="color:#8b93a7;font-size:13px">${t('overlay.shareHow')}<br>${tc}</span></div>`;
     el.hidden = false;
     return;

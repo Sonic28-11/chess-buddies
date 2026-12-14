@@ -86,6 +86,14 @@
                   <button type="button" class="seg-btn span-2" data-time="0">no clock</button>
                 </div>
                 <p class="time-note" id="timeNote">10 minutes each</p>
+                <div class="inc-pick">
+                  <span class="seat-label" data-i18n="time.incLabel">add per move</span>
+                  <div class="seg" id="incSeg" role="group" aria-label="Increment" data-i18n-aria="time.incLabel">
+                    <button type="button" class="seg-btn active" data-inc="0" data-i18n="time.incNone">none</button>
+                    <button type="button" class="seg-btn" data-inc="2">+2</button>
+                    <button type="button" class="seg-btn" data-inc="5">+5</button>
+                  </div>
+                </div>
               </div>
 
               <button id="createBtn" class="btn primary wide" data-i18n="room.create">Create a room</button>
