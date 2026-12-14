@@ -114,7 +114,7 @@ const concept = await page.evaluate(() => ({
   tag: document.querySelector('.duo-tag')?.textContent.replace(/\s+/g, ' ').trim() || '',
   prompt: document.querySelector('.duo-prompt')?.textContent.trim() || '',
   bubble: document.querySelector('.duo-bubble')?.textContent.trim() || '',
-  hi: document.querySelectorAll('.duo-bubble .duo-hi').length,
+  coords: document.querySelectorAll('.duo-coords span').length,
   face: !!document.querySelector('.duo-face'),
   bulb: !!document.querySelector('.duo-bulb'),
   main: document.querySelector('.duo-main')?.textContent.trim() || '',
@@ -124,17 +124,15 @@ const concept = await page.evaluate(() => ({
   overflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
 }));
 ok(concept.hasX && concept.hasBar && concept.hasHearts && concept.hasEnergy, 'the lesson bar has the close, the progress bar, hearts and energy', concept);
-ok(/مفهوم جديد/.test(concept.tag), 'the first step is tagged as a new concept', concept.tag);
+ok(/تمرين/.test(concept.tag), 'the first step is a problem, not an idea', concept.tag);
 ok(/[\u0600-\u06FF]/.test(concept.prompt) && concept.promptSize >= 20, 'the prompt is a big Arabic headline', [concept.prompt, concept.promptSize]);
-ok(concept.face && concept.bubble.length > 20, 'Eslam is there with a speech bubble', concept.bubble);
-ok(concept.hi >= 1, 'with the word that matters picked out in purple', concept.hi);
-ok(concept.main === 'المتابعة' && !concept.mainDisabled, 'one big continue button, ready on a concept', concept);
+ok(concept.face && concept.bubble.length > 10, 'Eslam is there with the board in words', concept.bubble);
+ok(concept.coords === 16, 'the board carries its files and ranks', concept.coords);
+ok(concept.main === 'المتابعة' && concept.mainDisabled, 'continue stays grey until the problem is solved', concept);
 ok(concept.mainHeight >= 48, 'and it is thumb-sized', concept.mainHeight);
 ok(concept.bulb, 'the hint bulb is there', concept.bulb);
-await page.screenshot({ path: `${SHOTS}/02-concept.png` });
+await page.screenshot({ path: `${SHOTS}/02-first-problem.png` });
 
-await page.click('[data-act="main"]');
-await sleep(400);
 const drill = await page.evaluate(() => ({
   prompt: document.querySelector('.duo-prompt')?.textContent.trim() || '',
   tag: document.querySelector('.duo-tag')?.textContent.replace(/\s+/g, ' ').trim() || '',
@@ -144,7 +142,7 @@ const drill = await page.evaluate(() => ({
   bar: document.querySelector('.duo-bar span')?.style.width,
 }));
 ok(drill.squares === 64 && drill.pieces >= 1, 'the basics stage opens with a board and one piece to move', drill);
-ok(/حرّك القطعة/.test(drill.prompt) && /تمرين/.test(drill.tag), 'it is a movement drill, not a tactic', drill);
+ok(/حرّك|قدّم|انط|خد/.test(drill.prompt) && /تمرين/.test(drill.tag), 'it is a movement problem, not a tactic', drill);
 ok(drill.disabled === true, 'continue stays grey until the piece has moved', drill.disabled);
 await page.screenshot({ path: `${SHOTS}/03-drill.png` });
 
@@ -180,6 +178,27 @@ await page.screenshot({ path: `${SHOTS}/05-drill-right.png` });
 // ---- the tactics that follow
 await page.click('.duo-sheet [data-act="next"]');
 await sleep(400);
+// Problems from the first tap: walk the movement problems until the first
+// engine position shows up.
+for (let i = 0; i < 8; i += 1) {
+  const isPuzzle = await page.evaluate(() => /قم بحل اللغز/.test(document.querySelector('.duo-prompt')?.textContent || ''));
+  if (isPuzzle) break;
+  const sq = await page.evaluate(() => {
+    const w = [...document.querySelectorAll('.duo-sq img')].find((x) => (x.getAttribute('src') || '').includes('/w'));
+    return w ? w.closest('.duo-sq').dataset.square : '';
+  });
+  if (!sq) break;
+  await page.click(`.duo-sq[data-square="${sq}"]`);
+  await sleep(150);
+  const to = await page.evaluate(() => document.querySelector('.duo-sq.target')?.dataset.square || '');
+  if (!to) break;
+  await page.click(`.duo-sq[data-square="${to}"]`);
+  await sleep(150);
+  await page.click('[data-act="main"]');
+  await sleep(400);
+  await page.click('.duo-sheet [data-act="next"]');
+  await sleep(400);
+}
 const boardStep = await page.evaluate(() => ({
   prompt: document.querySelector('.duo-prompt')?.textContent.trim() || '',
   squares: document.querySelectorAll('.duo-sq').length,
