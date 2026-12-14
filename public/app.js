@@ -1150,6 +1150,7 @@ function applyState(st) {
   const sameRoom = !!(prev && prev.code === st.code);
   if (!sameRoom) S.moveSeen = null;
   const fenChanged = !prev || prev.fen !== st.fen;
+  if (!S.room || S.room.code !== st.code) coachUsed.clear();
   S.room = st;
   S.rev = st.rev;
   if (typeof st.serverNow === 'number') S.skew = Date.now() - st.serverNow;
@@ -1787,28 +1788,107 @@ function jokeFor(grade, san, name) {
   return t(`teacher.joke.${grade}.${which}`, { name });
 }
 
+// Every comment is built from the facts of the move in front of him: the
+// piece, the square, what it now attacks or defends, what it left loose, and
+// what the engine's move would have done. Nothing is a stored compliment, and
+// a wording already used in this game is not used again until the pool runs out.
+const PIECE_KEY = { p: 'piece.p', n: 'piece.n', b: 'piece.b', r: 'piece.r', q: 'piece.q', k: 'piece.k' };
+const PIECE_WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+const coachUsed = new Map();
+
+function pieceWord(type) {
+  return t(PIECE_KEY[type] || 'piece.p');
+}
+
+function seedOf(text) {
+  let h = 2166136261;
+  for (const ch of String(text || '')) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+/** One wording out of a family, never the same one twice in a game. */
+function say(family, count, vars, seed) {
+  const used = coachUsed.get(family) || new Set();
+  coachUsed.set(family, used);
+  let n = (seedOf(`${seed}:${family}`) % count) + 1;
+  for (let i = 0; i < count && used.has(n); i++) n = (n % count) + 1;
+  if (used.size >= count) used.clear();
+  used.add(n);
+  return t(`${family}.${n}`, vars);
+}
+
+function moveClause(f, seed) {
+  if (!f) return '';
+  const vars = { piece: pieceWord(f.piece), from: f.from, to: f.to };
+  if (f.mate) return say('coach.mate', 3, vars, seed);
+  if (f.captured) return say('coach.capture', 3, { ...vars, captured: pieceWord(f.captured) }, seed);
+  if (f.castle) return say('coach.castle', 2, vars, seed);
+  if (f.promotion) return say('coach.promo', 2, vars, seed);
+  if (f.check) return say('coach.check', 3, vars, seed);
+  if (f.centre) return say('coach.centre', 3, vars, seed);
+  if (f.home) return say('coach.develop', 3, vars, seed);
+  return say('coach.quiet', 3, vars, seed);
+}
+
+function extraClauses(f, seed) {
+  const out = [];
+  if (!f) return out;
+  const attacks = (f.attacks || []).slice().sort((x, y) => (PIECE_WORTH[y.type] || 0) - (PIECE_WORTH[x.type] || 0));
+  if (attacks.length) {
+    out.push(say('coach.attacks', 3, { piece: pieceWord(attacks[0].type), square: attacks[0].square }, seed));
+  } else if ((f.defends || []).length) {
+    out.push(say('coach.defends', 2, { piece: pieceWord(f.defends[0].type), square: f.defends[0].square }, seed));
+  }
+  const loose = (f.hanging || []).find((h) => h.undefended) || (f.hanging || [])[0];
+  if (loose) out.push(say('coach.hanging', 3, { piece: pieceWord(loose.type), square: loose.square }, seed));
+  return out;
+}
+
+function threatClause(th, seed) {
+  if (!th) return '';
+  if (th.kind === 'mate') return say('coach.threatMate', 1, { square: th.to }, seed);
+  return say('coach.threatCapture', 1, {
+    piece: pieceWord(th.piece),
+    target: pieceWord(th.captured),
+    square: th.to,
+  }, seed);
+}
+
 function teacherText(m, who) {
   if (!m || !m.kind) return '';
   if (m.kind === 'hello') return t('teacher.hello');
-  // Against Eslam he is a player: he opens the game, then says what he is
-  // playing as well as what he thinks of your moves.
   if (m.kind === 'sitting') return t('eslam.hello', { level: t(`bot.${m.level || 'medium'}`) });
-  if (m.kind === 'mine') return `${t('eslam.played', { san: m.san })} ${t(`teacher.why.${m.reason || 'general'}`)}`;
-  const why = t(`teacher.why.${m.reason || 'general'}`);
-  const best = m.best || null;
-  const name = who || '';
-  if (m.grade === 'good') return `${t('teacher.good', { san: m.san })} ${why}`;
-  if (m.grade === 'fine') {
-    return `${t(best ? 'teacher.fine' : 'teacher.fineNoBest', { san: m.san, best })} ${why}`;
+  const seed = `${m.san}:${m.ts || 0}:${m.facts ? m.facts.to : ''}`;
+  const facts = m.facts || null;
+  if (m.kind === 'mine') {
+    // the move itself is already named, so the line adds what it does rather
+    // than saying the same square twice
+    const parts = [say('coach.iPlay', 3, { san: m.san }, seed)];
+    parts.push(...extraClauses(facts, seed));
+    if (parts.length === 1) parts.push(moveClause(facts, seed));
+    return parts.filter(Boolean).join(' ');
   }
-  const joke = jokeFor(m.grade, m.san, name);
-  const core = m.grade === 'inaccuracy'
-    ? t(best ? 'teacher.inaccuracy' : 'teacher.inaccuracyNoBest', { san: m.san, best })
-    : t(best ? 'teacher.mistake' : 'teacher.mistakeNoBest', { san: m.san, best });
-  return `${joke ? joke + ' ' : ''}${core} ${why}`;
-}
-
-/** The last thing the teacher said, and his face, over the board. */
+  // A comment on his own move: verdict, what the move did, and what it cost.
+  const parts = [];
+  if (m.grade === 'good') parts.push(say('coach.verdictGood', 3, {}, seed));
+  else if (m.grade === 'fine') parts.push(say('coach.verdictFine', 2, {}, seed));
+  else if (m.grade === 'inaccuracy') parts.push(say('coach.verdictSoft', 3, {}, seed));
+  else parts.push(say('coach.verdictBad', 3, {}, seed));
+  const clause = moveClause(facts, seed);
+  if (clause) parts.push(clause);
+  parts.push(...extraClauses(facts, seed));
+  if ((m.grade === 'inaccuracy' || m.grade === 'mistake') && m.best) {
+    const why = moveClause(m.bestFacts, `${seed}:best`);
+    parts.push(say('coach.best', 3, { san: m.best, why: why || '' }, seed));
+  }
+  const threat = threatClause(m.threat, seed);
+  if (threat) parts.push(threat);
+  const joke = jokeFor(m.grade, m.san, who);
+  return `${joke ? joke + ' ' : ''}${parts.filter(Boolean).join(' ')}`;
+}/** The last thing the teacher said, and his face, over the board. */
 function renderTeacher(r) {
   const strip = $('#teacherStrip');
   if (!strip) return;
