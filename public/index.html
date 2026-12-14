@@ -3,20 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#241a12" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Chess Club</title>
     <script>
       // The look is picked before the first paint, so nothing flashes.
       try {
-        var t = localStorage.getItem('cb.theme');
-        document.documentElement.dataset.theme = t === 'club' || t === 'walnut' ? t : 'marble';
+        var t = localStorage.getItem('cb.appearance') || localStorage.getItem('cb.theme');
+        var dark = t === 'dark' || t === 'club' || t === 'walnut';
+        var day = t === 'day' || t === 'marble';
+        // Nothing stored yet: white, the look he chose.
+        var look = dark && !day ? 'dark' : 'white';
+        document.documentElement.dataset.theme = look;
+        if (look === 'white') document.documentElement.dataset.duoPalette = 'day';
         if (localStorage.getItem('cb.lang') === 'ar') {
           document.documentElement.lang = 'ar';
           document.documentElement.dir = 'rtl';
           document.documentElement.dataset.lang = 'ar';
         }
       } catch (e) {
-        document.documentElement.dataset.theme = 'marble';
+        document.documentElement.dataset.theme = 'white';
+        document.documentElement.dataset.duoPalette = 'day';
       }
     </script>
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -205,19 +211,9 @@
             <div class="card">
               <h2 class="card-title" data-i18n="look.label">Look</h2>
               <p class="card-sub" data-i18n="look.sub">the table, and the language everything is written in.</p>
-              <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Table style" data-i18n-aria="look.label">
-                <button type="button" class="seg-btn theme-btn" data-theme="walnut"><i class="sw sw-walnut"></i><span data-i18n="theme.walnut">walnut</span></button>
-                <button type="button" class="seg-btn theme-btn" data-theme="club"><i class="sw sw-club"></i><span data-i18n="theme.club">club</span></button>
-                <button type="button" class="seg-btn theme-btn" data-theme="marble"><i class="sw sw-marble"></i><span data-i18n="theme.marble">marble</span></button>
-              </div>
-
-              <h3 class="card-title palette-title" data-i18n="duo.paletteLabel">lesson colours</h3>
-              <p class="card-sub" data-i18n="duo.paletteHint">daylight is on. pick another and the lessons change with it.</p>
-              <div class="seg palette-seg" id="paletteSeg" role="group" aria-label="Lesson colours" data-i18n-aria="duo.paletteLabel">
-                <button type="button" class="seg-btn palette-btn" data-palette="day"><i class="palette-dot dot-day"></i><span data-i18n="duo.paletteDay">daylight</span></button>
-                <button type="button" class="seg-btn palette-btn" data-palette="royal"><i class="palette-dot dot-royal"></i><span data-i18n="duo.paletteRoyal">royal night</span></button>
-                <button type="button" class="seg-btn palette-btn" data-palette="emerald"><i class="palette-dot dot-emerald"></i><span data-i18n="duo.paletteEmerald">emerald</span></button>
-                <button type="button" class="seg-btn palette-btn" data-palette="dark"><i class="palette-dot dot-now"></i><span data-i18n="duo.paletteDark">the dark room</span></button>
+              <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Look" data-i18n-aria="look.label">
+                <button type="button" class="seg-btn theme-btn" data-theme="white"><i class="sw sw-marble"></i><span data-i18n="theme.white">white</span></button>
+                <button type="button" class="seg-btn theme-btn" data-theme="dark"><i class="sw sw-club"></i><span data-i18n="theme.dark">dark</span></button>
               </div>
 
               <h3 class="card-title palette-title" data-i18n="sound.title">game sounds</h3>
@@ -249,9 +245,8 @@
           </div>
           <div class="topbar-right">
             <div class="theme-dots" id="themeDots" role="group" aria-label="Table style" data-i18n-aria="look.label">
-              <button type="button" class="theme-dot" data-theme="walnut" title="walnut and ivory" aria-label="walnut and ivory" data-i18n-title="theme.walnutTitle" data-i18n-aria="theme.walnutTitle"><i class="sw sw-walnut"></i></button>
-              <button type="button" class="theme-dot" data-theme="club" title="gentlemen's club" aria-label="gentlemen's club" data-i18n-title="theme.clubTitle" data-i18n-aria="theme.clubTitle"><i class="sw sw-club"></i></button>
-              <button type="button" class="theme-dot" data-theme="marble" title="marble and gold" aria-label="marble and gold" data-i18n-title="theme.marbleTitle" data-i18n-aria="theme.marbleTitle"><i class="sw sw-marble"></i></button>
+              <button type="button" class="theme-dot" data-theme="white" title="white room" aria-label="white room" data-i18n-title="theme.whiteTitle" data-i18n-aria="theme.whiteTitle"><i class="sw sw-marble"></i></button>
+              <button type="button" class="theme-dot" data-theme="dark" title="dark room" aria-label="dark room" data-i18n-title="theme.darkTitle" data-i18n-aria="theme.darkTitle"><i class="sw sw-club"></i></button>
             </div>
             <div id="statusLabel" class="status" data-i18n="status.connecting">connecting…</div>
           </div>
