@@ -13,6 +13,7 @@ const INCS = [0, 2, 5];
 const THEMES = ['walnut', 'club', 'marble'];
 const THEME_LABEL = { walnut: 'walnut and ivory', club: "gentlemen's club", marble: 'marble and gold' };
 const THEME_CHROME = { walnut: '#241a12', club: '#0a1712', marble: '#f6f3ec' };
+const PALETTES = ['', 'royal', 'emerald', 'day'];
 
 const S = {
   me: null,
@@ -99,6 +100,17 @@ function toast(text, ms = 2200) {
 // Everything the app itself drew, redrawn after a language switch.
 function repaint() {
   applyLang();
+  const paletteSeg = $('#paletteSeg');
+  if (paletteSeg) {
+    paletteSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-palette]');
+      if (!btn) return;
+      const next = PALETTES.includes(btn.dataset.palette) ? btn.dataset.palette : '';
+      if (next) localStorage.setItem('cb.duoPalette', next);
+      else localStorage.removeItem('cb.duoPalette');
+      paintPalette();
+    });
+  }
   paintTime();
   paintEslamLevel();
   paintTheme();
@@ -146,6 +158,7 @@ async function boot() {
     clean.searchParams.delete('key');
     history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
   }
+  paintPalette();
   paintBrand();
   $('#nameInput').value = S.name;
   $('#nameInput').addEventListener('input', () => {
@@ -233,6 +246,17 @@ async function boot() {
       S.inc = next;
       localStorage.setItem('cb.inc', String(S.inc));
       paintTime();
+    });
+  }
+  const paletteSeg = $('#paletteSeg');
+  if (paletteSeg) {
+    paletteSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-palette]');
+      if (!btn) return;
+      const next = PALETTES.includes(btn.dataset.palette) ? btn.dataset.palette : '';
+      if (next) localStorage.setItem('cb.duoPalette', next);
+      else localStorage.removeItem('cb.duoPalette');
+      paintPalette();
     });
   }
   paintTime();
@@ -403,6 +427,27 @@ function applyTheme(next, announce) {
   if (meta) meta.setAttribute('content', THEME_CHROME[theme]);
   paintTheme();
   if (announce) toast(t(`theme.${theme}`));
+}
+
+// The lesson room's colours. Empty means the room as it shipped; the other
+// three are on trial until he picks one.
+function paintPalette() {
+  let choice = localStorage.getItem('cb.duoPalette') || '';
+  const fromUrl = new URLSearchParams(location.search).get('palette');
+  if (fromUrl !== null) {
+    choice = PALETTES.includes(fromUrl) ? fromUrl : '';
+    if (choice) localStorage.setItem('cb.duoPalette', choice);
+    else localStorage.removeItem('cb.duoPalette');
+    const clean = new URL(location.href);
+    clean.searchParams.delete('palette');
+    history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+  }
+  if (!PALETTES.includes(choice)) choice = '';
+  if (choice) document.documentElement.dataset.duoPalette = choice;
+  else delete document.documentElement.dataset.duoPalette;
+  for (const b of document.querySelectorAll('#paletteSeg .seg-btn')) {
+    b.classList.toggle('active', (b.dataset.palette || '') === choice);
+  }
 }
 
 function paintTheme() {
