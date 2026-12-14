@@ -126,7 +126,7 @@ export function openReplay(game) {
         const better = document.createElement('span');
         better.textContent = note.best ? ` → ${note.best}` : '';
         const why = document.createElement('p');
-        why.textContent = note.reason ? t(note.reason) : '';
+        why.textContent = t(`teacher.why.${note.reason || 'general'}`);
         row.append(line, better, why);
         notesEl.appendChild(row);
       }
