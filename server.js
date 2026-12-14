@@ -1333,7 +1333,7 @@ async function handleApi(req, res, url) {
     const account = accounts.get(session.account);
     if (!account) return json(res, 401, { error: 'sign in first' });
     const id = String(body.id || '');
-    if (!/^p\d\d$/.test(id)) return json(res, 400, { error: 'unknown puzzle' });
+    if (!/^p\d{2,4}$/.test(id)) return json(res, 400, { error: 'unknown puzzle' });
     if (!account.puzzles) account.puzzles = {};
     if (!account.puzzles[id]) {
       account.puzzles[id] = Date.now();
