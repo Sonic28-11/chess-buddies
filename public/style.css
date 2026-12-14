@@ -1,9 +1,9 @@
 /* ===========================================================================
-   Chess Club — three classic table styles, three classic piece sets.
+   Chess Club — two looks, white and dark, and three classic piece sets.
 
    Everything visual below reads from the variables at the top of this file. A
-   theme is a block of values: [data-theme="walnut"], [data-theme="club"] or
-   [data-theme="marble"]. The pieces are SVGs in public/pieces/<set>/.
+   theme is a block of values: [data-theme="dark"], [data-theme="dark"] or
+   [data-theme="white"]. The pieces are SVGs in public/pieces/<set>/.
 
    Nothing is loaded from outside: no webfonts, no images, no CDN. The board
    grain, the baize and the marble veining are all gradients.
@@ -18,7 +18,7 @@
 
 /* ---------------------------------------------------- A. walnut and ivory */
 
-[data-theme="walnut"] {
+[data-theme="dark"] {
   --page-base: #1a120b;
   --page-bg: radial-gradient(1200px 700px at 50% -12%, #422e1c 0%, #2b1e13 55%, #1a120b 100%);
   --page-text: #f2e7d2;
@@ -105,7 +105,7 @@
 
 /* -------------------------------------------------- B. the gentlemen's club */
 
-[data-theme="club"] {
+[data-theme="dark"] {
   --page-base: #081410;
   --page-bg:
     radial-gradient(900px 520px at 50% -14%, #1a3b2d 0%, #102620 52%, #081410 100%),
@@ -195,10 +195,10 @@
 
 /* ------------------------------------------------------ C. marble and gold */
 
-[data-theme="marble"] {
-  --page-base: #ece7dc;
+[data-theme="white"] {
+  --page-base: #f4f4f2;
   --page-bg:
-    radial-gradient(1200px 720px at 50% -14%, #ffffff 0%, #f7f4ed 46%, #ece7dc 100%),
+    radial-gradient(1200px 720px at 50% -14%, #ffffff 0%, #fbfbf9 46%, #f4f4f2 100%),
     repeating-linear-gradient(118deg, rgba(120, 112, 96, 0.05) 0 1px, transparent 1px 16px),
     repeating-linear-gradient(32deg, rgba(120, 112, 96, 0.035) 0 1px, transparent 1px 26px);
   --page-text: #201f1d;
@@ -632,7 +632,7 @@ input::placeholder {
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-[data-theme="marble"] .theme-seg {
+[data-theme="white"] .theme-seg {
   background: #ffffff;
   border-color: var(--line);
 }
@@ -651,7 +651,7 @@ input::placeholder {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-[data-theme="marble"] .theme-seg .seg-btn.active {
+[data-theme="white"] .theme-seg .seg-btn.active {
   background: var(--panel-3);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -687,7 +687,7 @@ input::placeholder {
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-[data-theme="marble"] .theme-dots {
+[data-theme="white"] .theme-dots {
   background: #ffffff;
   border-color: var(--line);
 }
@@ -869,7 +869,7 @@ input::placeholder {
   box-shadow: 0 0 0 3px rgba(74, 156, 106, 0.16);
 }
 
-[data-theme="club"] .player-card.online .dot {
+[data-theme="dark"] .player-card.online .dot {
   background: #7fc2a5;
   box-shadow: 0 0 0 3px rgba(127, 194, 165, 0.16);
 }
@@ -1342,11 +1342,11 @@ input::placeholder {
   }
 }
 
-[data-theme="club"] .board-overlay {
+[data-theme="dark"] .board-overlay {
   background: rgba(4, 12, 8, 0.72);
 }
 
-[data-theme="marble"] .board-overlay {
+[data-theme="white"] .board-overlay {
   background: rgba(28, 26, 22, 0.58);
 }
 
@@ -1622,61 +1622,55 @@ input::placeholder {
 
 /* --------------------------------------------------- theme fine detailing */
 
-[data-theme="walnut"] .card,
-[data-theme="walnut"] .player-card,
-[data-theme="walnut"] .panel {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(240, 230, 210, 0.35));
+[data-theme="dark"] .brand h1,
+[data-theme="dark"] .board-overlay .big {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-[data-theme="walnut"] .brand h1,
-[data-theme="walnut"] .board-overlay .big {
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="club"] .panel-head {
+[data-theme="dark"] .panel-head {
   background: linear-gradient(180deg, #1b2b23, #15231c);
   border-bottom: 1px solid rgba(198, 160, 90, 0.35);
   color: #c9b98f;
 }
 
-[data-theme="club"] .player-card,
-[data-theme="club"] .panel,
-[data-theme="club"] .room-chip,
-[data-theme="club"] .card {
+[data-theme="dark"] .player-card,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .room-chip,
+[data-theme="dark"] .card {
   border-color: #2e4436;
 }
 
-[data-theme="club"] .brand h1 {
+[data-theme="dark"] .brand h1 {
   font-family: var(--font-display);
   font-variant: small-caps;
   letter-spacing: 0.08em;
   font-size: 34px;
 }
 
-[data-theme="club"] .divider {
+[data-theme="dark"] .divider {
   color: #8f9c8c;
 }
 
-[data-theme="marble"] .card {
+[data-theme="white"] .card {
   border: 1px solid #ece6d9;
   box-shadow: 0 24px 60px -40px rgba(60, 52, 38, 0.5), inset 0 0 0 1px #fff;
 }
 
-[data-theme="marble"] .panel-head {
+[data-theme="white"] .panel-head {
   background: #fbf9f4;
   border-bottom: 1px solid #ece6d9;
   color: #8a8378;
 }
 
-[data-theme="marble"] .brand h1 {
+[data-theme="white"] .brand h1 {
   letter-spacing: 0.04em;
 }
 
-[data-theme="marble"] .divider {
+[data-theme="white"] .divider {
   color: #a9a29a;
 }
 
-[data-theme="marble"] .board-holder {
+[data-theme="white"] .board-holder {
   background: #ffffff;
 }
 
@@ -1695,10 +1689,10 @@ input::placeholder {
   .brand h1 {
     font-size: 29px;
   }
-  [data-theme="club"] .brand h1 {
+  [data-theme="dark"] .brand h1 {
     font-size: 29px;
   }
-  [data-theme="marble"] {
+  [data-theme="white"] {
     --pad-card: 24px;
   }
   .player-card .pname {
@@ -2205,12 +2199,12 @@ input::placeholder {
   opacity: 1;
   box-shadow: 0 1px 3px rgba(36, 26, 18, 0.16);
 }
-[data-theme="club"] .tabs,
-[data-theme="walnut"] .tabs {
+[data-theme="dark"] .tabs,
+[data-theme="dark"] .tabs {
   background: rgba(255, 250, 240, 0.1);
 }
-[data-theme="club"] .tab.active,
-[data-theme="walnut"] .tab.active {
+[data-theme="dark"] .tab.active,
+[data-theme="dark"] .tab.active {
   background: rgba(255, 250, 240, 0.16);
   box-shadow: none;
 }
@@ -2763,4 +2757,4 @@ input::placeholder {
     height: min(80vw, 320px);
     margin: 0 auto;
   }
-}
+   }
