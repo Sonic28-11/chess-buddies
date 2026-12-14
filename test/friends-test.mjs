@@ -91,6 +91,7 @@ async function main() {
   await phone.screenshot({ path: path.join(SHOTS, 'friends-empty-phone.png') });
 
   // ---- add each other ----------------------------------------------------
+  await phone.evaluate(() => window.__cb.openTab('friends'));
   await phone.click('#addFriendBtn');
   await phone.waitForSelector('#addFriendRow:not([hidden])', { timeout: 3000 });
   await phone.type('#friendInput', 'Oma');
@@ -107,6 +108,7 @@ async function main() {
   ok(true, 'the request arrives on the other side without a reload');
   await desk.screenshot({ path: path.join(SHOTS, 'friends-request-desktop.png') });
 
+  await desk.evaluate(() => window.__cb.openTab('friends'));
   await desk.click('#reqList [data-accept="Islam"]');
   await desk.waitForFunction(() => document.querySelectorAll('#friendList .friend-row').length === 1, { timeout: 6000 });
   const friendName = await desk.$eval('#friendList .fname', (el) => el.textContent);
@@ -120,7 +122,9 @@ async function main() {
   await phone.screenshot({ path: path.join(SHOTS, 'friends-phone.png') });
 
   // ---- challenge ---------------------------------------------------------
+  await phone.evaluate(() => window.__cb.openTab('play'));
   await phone.click('#timeSeg .seg-btn[data-time="5"]');
+  await phone.evaluate(() => window.__cb.openTab('friends'));
   await phone.click('#friendList [data-challenge="Omar"]');
   await phone.waitForFunction(() => /challenge sent to Omar/i.test(document.querySelector('#sentList').textContent), { timeout: 6000 });
   ok(true, 'a challenge goes out with the time control on the home card');
@@ -165,6 +169,7 @@ async function main() {
   await desk.waitForSelector('#home.active', { timeout: 5000 });
   await phone.click('#leaveBtn');
   await phone.waitForSelector('#home.active', { timeout: 5000 });
+  await desk.evaluate(() => window.__cb.openTab('friends'));
   await desk.click('#friendList [data-challenge="Islam"]');
   await phone.waitForSelector('#challengeBar:not([hidden])', { timeout: 12000 });
   const chText = await phone.$eval('#chText', (el) => el.textContent);

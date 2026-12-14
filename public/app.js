@@ -190,6 +190,9 @@ async function boot() {
   }
   const learnBtn = $('#learnBtn');
   if (learnBtn) learnBtn.addEventListener('click', () => openLearn());
+  for (const b of document.querySelectorAll('#homeTabs .tab')) {
+    b.addEventListener('click', () => openTab(b.dataset.tab));
+  }
   const teacherBtn = $('#teacherBtn');
   if (teacherBtn) teacherBtn.addEventListener('click', () => playTeacher().catch((err) => toast(err.message)));
   const learnClose = $('#learnClose');
@@ -418,9 +421,27 @@ async function guard(fn) {
   }
 }
 
+const TABS = ['play', 'eslam', 'learn', 'friends', 'look'];
+
+/** One section at a time, so nothing crowds anything else. */
+function openTab(name) {
+  const tab = TABS.includes(name) ? name : 'play';
+  S.tab = tab;
+  for (const b of document.querySelectorAll('#homeTabs .tab')) {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+  }
+  for (const panel of document.querySelectorAll('.tab-panel')) {
+    panel.hidden = panel.dataset.panel !== tab;
+  }
+  window.scrollTo(0, 0);
+}
+
 function paintAuth() {
   const signed = !!S.me;
   $('#whoBox').hidden = !signed;
+  const friendsHint = $('#friendsHint');
+  if (friendsHint) friendsHint.hidden = signed;
   $('#authBox').hidden = signed;
   $('#socialBox').hidden = !signed;
   if (signed) {
@@ -1871,5 +1892,7 @@ async function maybeHint() {
 // handy for debugging from the console
 S.promo = pickPromotion;
 window.__cb = S;
+// the tests drive the sections directly, the way a person taps them
+window.__cb.openTab = openTab;
 
 boot();

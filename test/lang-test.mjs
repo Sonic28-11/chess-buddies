@@ -139,6 +139,7 @@ async function main() {
   // ---- the curriculum sheet, in Arabic, from the home card
   await page.click('#leaveBtn');
   await page.waitForSelector('#home.active', { timeout: 8000 });
+  await page.evaluate(() => window.__cb.openTab('learn'));
   await page.click('#learnBtn');
   await page.waitForSelector('#learn:not([hidden])', { timeout: 6000 });
   const learn = await page.evaluate(() => {
@@ -163,6 +164,7 @@ async function main() {
   ok(true, 'and it closes again');
 
   // back into a room for the reload check below
+  await page.evaluate(() => window.__cb.openTab('play'));
   await page.click('#createBtn');
   await page.waitForSelector('#room.active', { timeout: 12000 });
 
