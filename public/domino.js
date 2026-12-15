@@ -79,6 +79,14 @@ export function mountDominoTab() {
       <p class="card-sub" data-i18n="dm.sub"></p>
       <p class="d-rules" data-i18n="dm.rules"></p>
       <button id="dCreate" class="btn primary wide" type="button" data-i18n="dm.create"></button>
+      <div class="bot-row">
+        <span class="theme-label" data-i18n="dm.botPlay"></span>
+        <div class="seg" id="dBotSeg" role="group" data-i18n-aria="dm.botPlay">
+          <button type="button" class="seg-btn" data-dbot="easy" data-i18n="bot.easy"></button>
+          <button type="button" class="seg-btn" data-dbot="medium" data-i18n="bot.medium"></button>
+          <button type="button" class="seg-btn" data-dbot="strong" data-i18n="bot.strong"></button>
+        </div>
+      </div>
       <div class="divider"><span data-i18n="dm.joinLabel"></span></div>
       <div class="join-row">
         <input id="dCodeInput" class="code-input" maxlength="6" data-i18n-ph="dm.code" autocapitalize="characters" autocomplete="off" spellcheck="false" />
@@ -88,6 +96,11 @@ export function mountDominoTab() {
     </div>`;
   applyLang(host);
   $('#dCreate').addEventListener('click', () => openRoom());
+  $('#dBotSeg').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-dbot]');
+    if (!btn) return;
+    openBotRoom(btn.dataset.dbot);
+  });
   $('#dJoin').addEventListener('click', () => joinRoom());
   $('#dCodeInput').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') joinRoom();
@@ -101,6 +114,19 @@ async function openRoom() {
     const state = await api('GET', `/api/rooms/${data.code}`);
     D.bridge.apply(state);
     if (D.bridge.toast) D.bridge.toast(t('toast.roomCreated', { code: data.code }));
+  } catch (err) {
+    if (hint) hint.textContent = err.message;
+  }
+}
+
+/** A room with the computer in the other chair: same table, no code to send. */
+async function openBotRoom(level) {
+  const hint = $('#dHint');
+  try {
+    const data = await api('POST', '/api/rooms', { game: 'domino', bot: level });
+    const state = await api('GET', `/api/rooms/${data.code}`);
+    D.bridge.apply(state);
+    if (D.bridge.toast) D.bridge.toast(t('dm.botStarted', { level: t(`bot.${level}`) }));
   } catch (err) {
     if (hint) hint.textContent = err.message;
   }

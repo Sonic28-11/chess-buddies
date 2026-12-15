@@ -231,6 +231,52 @@ try {
   ok(/turn|thinking|closed|took/i.test(english.say), 'the table speaks English', english.say);
   await friend.screenshot({ path: path.join(SHOTS, '7-english.png') });
 
+  /* ------------------------------------------------------ against the computer */
+
+  const solo = await openPage('ar', 'white');
+  await signIn(solo, 'Sonic28_11', 'owner-pass-1', ownerKey);
+  await solo.evaluate(() => document.querySelector('#homeTabs .tab[data-tab="domino"]').click());
+  await sleep(400);
+  const botRow = await solo.evaluate(() => ({
+    label: (document.querySelector('#dominoRoot .bot-row .theme-label') || {}).textContent || '',
+    levels: [...document.querySelectorAll('#dBotSeg [data-dbot]')].map((b) => b.textContent.trim()),
+  }));
+  ok(/الكمبيوتر/.test(botRow.label), 'the tab offers a game against the computer', botRow);
+  ok(botRow.levels.length === 3, 'with three levels', botRow.levels);
+  await solo.screenshot({ path: path.join(SHOTS, '8-bot-row.png') });
+  await solo.evaluate(() => document.querySelector('#dBotSeg [data-dbot="medium"]').click());
+  await sleep(1800);
+  const soloView = await solo.evaluate(() => ({
+    inRoom: document.querySelector('#domino').classList.contains('active'),
+    code: (document.querySelector('#dCode') || {}).textContent || '',
+    foe: (document.querySelector('#dFoeName') || {}).textContent || '',
+    line: document.querySelectorAll('.d-placed').length,
+    hand: document.querySelectorAll('.d-tile').length,
+    pile: (document.querySelector('#dBoneyard') || {}).textContent || '',
+  }));
+  ok(soloView.inRoom && /^[A-Z0-9]{4,6}$/.test(soloView.code), 'it opens a table of its own', soloView);
+  ok(/الكمبيوتر/.test(soloView.foe), 'the computer is in the other chair', soloView.foe);
+  ok(soloView.hand === 7 && /14|١٤/.test(soloView.pile), 'seven in hand and fourteen face down', soloView);
+  let tipSeenSolo = false;
+  for (let i = 0; i < 4; i++) {
+    const can = await solo.evaluate(() => [...document.querySelectorAll('.d-tile')].some((b) => !b.disabled));
+    if (!can) { await sleep(1200); continue; }
+    if (await solo.evaluate(() => document.querySelector('#dTip') && !document.querySelector('#dTip').hidden)) tipSeenSolo = true;
+    await solo.evaluate(() => { const b = [...document.querySelectorAll('.d-tile')].find((x) => !x.disabled); if (b) b.click(); });
+    await sleep(400);
+    await solo.evaluate(() => { const box = document.querySelector('#dPick'); if (box && !box.hidden) { const b = box.querySelector('[data-end]'); if (b) b.click(); } });
+    await sleep(1400);
+  }
+  const afterBot = await solo.evaluate(() => ({ line: document.querySelectorAll('.d-placed').length, hand: document.querySelectorAll('.d-tile').length }));
+  ok(afterBot.line >= 2, 'the computer answers on its own', afterBot);
+  ok(tipSeenSolo, 'the coach still shows up against the computer', tipSeenSolo);
+  await solo.screenshot({ path: path.join(SHOTS, '9-bot-table.png') });
+  await solo.evaluate(() => localStorage.setItem('cb.appearance', 'dark'));
+  await solo.reload({ waitUntil: 'load' });
+  await ready(solo);
+  await sleep(600);
+  await solo.screenshot({ path: path.join(SHOTS, '10-bot-dark.png') });
+
   ok(errors.length === 0, 'no console errors', errors.slice(0, 3));
 } catch (err) {
   fails.push('crashed: ' + err.message);

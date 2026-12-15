@@ -20,6 +20,7 @@ import {
   handPips as dominoPips,
   bestMove as dominoBestMove,
 } from './lib/domino.js';
+import { chooseMove as dominoBotChoose, BOT_LEVELS as DOMINO_BOT_LEVELS } from './lib/domino-bot.js';
 import { factsFor } from './public/coach.js';
 import { createStore } from './lib/store.js';
 
@@ -825,6 +826,41 @@ function botAccount(level) {
     saveSoon();
   }
   return account;
+}
+
+/**
+ * The computer's turn at the domino table. It is given the room's real state but
+ * lib/domino-bot.js only ever reads what is public: its own hand, the line, the
+ * boneyard count, and how many tiles the other side is holding.
+ */
+function scheduleDominoBotMove(room) {
+  if (!room || room.game !== 'domino' || !room.domino) return;
+  const seat = botSeat(room);
+  if (!seat) return;
+  if (room.status !== 'playing' || room.domino.status !== 'playing') return;
+  if (room.domino.turn !== seat) return;
+  if (botThinking.has(room.code)) return;
+  const level = (room.players[seat] && room.players[seat].bot) || 'medium';
+  const cfg = BOTS[level] || BOTS.medium;
+  botThinking.add(room.code);
+  const timer = setTimeout(() => {
+    botThinking.delete(room.code);
+    try {
+      if (room.status !== 'playing' || room.domino.status !== 'playing') return;
+      if (room.domino.turn !== seat) return;
+      const move = dominoBotChoose(room.domino, seat, level);
+      if (!move) return;
+      const out = dominoPlay(room.domino, seat, move);
+      if (!out.ok) return;
+      room.lastSeen[`bot:${room.players[seat].name}`] = Date.now();
+      room.lastActive = Date.now();
+      if (room.domino.status === 'matchOver') room.status = 'over';
+      broadcast(room);
+    } catch (err) {
+      console.error('domino bot:', err && err.message);
+    }
+  }, cfg.delay || 520);
+  if (timer.unref) timer.unref();
 }
 
 function botSeat(room) {
@@ -1788,10 +1824,22 @@ async function handleApi(req, res, url) {
     });
     if (game === 'domino') room.domino = dominoNewRound();
     room.players[chosen] = { id: session.id, name: session.name };
+    // A domino room can be opened against the computer, which sits in the other
+    // chair straight away so he can play alone.
+    const botLevel = game === 'domino' && DOMINO_BOT_LEVELS.includes(String(body.bot)) ? String(body.bot) : null;
+    if (botLevel) {
+      const bot = BOTS[botLevel] || BOTS.medium;
+      const seat = other(chosen);
+      room.players[seat] = { id: `bot:${bot.name}`, name: bot.name, bot: botLevel, nameKey: 'dm.botSeat' };
+      room.status = 'playing';
+      room.botLevel = botLevel;
+      room.chat.push({ system: true, key: 'dm.botSits', vars: {}, text: 'the computer sits down.', ts: Date.now() });
+    }
     rememberRoom(session, code);
     rooms.set(code, room);
     broadcast(room);
-    return json(res, 200, { code, color: chosen, timeControl: { minutes: timeControl.minutes, inc: timeControl.inc || 0 } });
+    if (botLevel) scheduleDominoBotMove(room);
+    return json(res, 200, { code, color: chosen, bot: botLevel, timeControl: { minutes: timeControl.minutes, inc: timeControl.inc || 0 } });
   }
 
   const m = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{4,8})(\/[a-z-]+)?$/);
@@ -1889,12 +1937,14 @@ async function handleApi(req, res, url) {
         room.rematch = { w: false, b: false };
         room.status = 'playing';
         broadcast(room);
+        scheduleDominoBotMove(room);
         return json(res, 200, dominoState(room, session));
       }
       room.domino = dominoNextRound(room.domino);
       room.rematch = { w: false, b: false };
       room.status = 'playing';
       broadcast(room);
+      scheduleDominoBotMove(room);
       return json(res, 200, dominoState(room, session));
     }
     const out = dominoPlay(room.domino, seat, { tile: body.tile, end: body.end });
@@ -1902,6 +1952,7 @@ async function handleApi(req, res, url) {
     if (room.domino.status === 'matchOver') room.status = 'over';
     room.rematch = { w: false, b: false };
     broadcast(room);
+    scheduleDominoBotMove(room);
     return json(res, 200, dominoState(room, session));
   }
 
