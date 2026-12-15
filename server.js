@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { Chess } from './lib/chess.js';
 import { commentFor, reasonFor } from './lib/teacher.js';
+import {
+  TARGET as DOMINO_TARGET,
+  newRound as dominoNewRound,
+  nextRound as dominoNextRound,
+  play as dominoPlay,
+  legalMoves as dominoLegal,
+  endsOf as dominoEnds,
+  handPips as dominoPips,
+  bestMove as dominoBestMove,
+} from './lib/domino.js';
 import { factsFor } from './public/coach.js';
 import { createStore } from './lib/store.js';
 
@@ -309,6 +319,8 @@ function sessionCookie(token, req) {
 function roomToJson(room) {
   return {
     code: room.code,
+    game: room.game || 'chess',
+    domino: room.domino || null,
     createdAt: room.createdAt,
     lastActive: room.lastActive,
     players: room.players,
@@ -341,6 +353,10 @@ function newRoomObject(data) {
 
 function hydrate(data) {
   const room = newRoomObject(data);
+  if (room.game === 'domino') {
+    room.domino = data.domino || dominoNewRound();
+    return room;
+  }
   for (const m of data.moves || []) {
     try {
       room.chess.move({ from: m.from, to: m.to, promotion: m.promotion });
@@ -624,8 +640,57 @@ function isOnline(room, color) {
   return Date.now() - seen < 15000;
 }
 
+/**
+ * A domino room, as one player is allowed to see it: the board, the open ends,
+ * the scores, his own hand, and how many tiles the other side is holding. The
+ * opponent's tiles never leave the server while the round is being played.
+ */
+function dominoState(room, session) {
+  const seat = session ? seatOf(room, session.id, session.name) : null;
+  const game = room.domino;
+  const mine = seat === 'w' || seat === 'b' ? game.hands[seat] : [];
+  const foe = seat === 'w' ? 'b' : 'w';
+  const shown = game.status !== 'playing';
+  return {
+    game: 'domino',
+    code: room.code,
+    rev: room.rev,
+    createdAt: room.createdAt,
+    status: room.status,
+    roundStatus: game.status,
+    turn: game.turn,
+    board: game.board.map((t) => ({ a: t.a, b: t.b })),
+    ends: dominoEnds(game.board),
+    round: game.round,
+    scores: { ...game.scores },
+    target: DOMINO_TARGET,
+    result: game.result,
+    log: game.log.slice(-14),
+    hand: mine.map((t) => [t[0], t[1]]),
+    myPips: seat ? dominoPips(mine) : 0,
+    foeCount: (seat === 'w' || seat === 'b') && room.players[foe] ? game.hands[foe].length : 0,
+    foePips: shown && seat ? dominoPips(game.hands[foe]) : null,
+    legal: seat ? dominoLegal(game.board, mine) : [],
+    players: {
+      w: room.players.w
+        ? { name: room.players.w.name, nameKey: room.players.w.nameKey || null, online: isOnline(room, 'w') }
+        : null,
+      b: room.players.b
+        ? { name: room.players.b.name, nameKey: room.players.b.nameKey || null, online: isOnline(room, 'b') }
+        : null,
+    },
+    chat: room.chat.slice(-40),
+    rematch: room.rematch,
+    serverNow: Date.now(),
+    you: session
+      ? { name: session.name, color: seat || 'spectator', coach: coachFor(session), coachMode: coachKind(session) || false }
+      : { name: null, color: 'spectator', coach: false, coachMode: false },
+  };
+}
+
 function roomState(room, session) {
   const seat = session ? seatOf(room, session.id, session.name) : null;
+  if (room.game === 'domino') return dominoState(room, session);
   const chess = room.chess;
   return {
     code: room.code,
@@ -1700,12 +1765,14 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
+    const game = body.game === 'domino' ? 'domino' : 'chess';
     const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'w';
     const chosen = color === 'random' ? (crypto.randomInt(2) ? 'w' : 'b') : color;
     const timeControl = parseTimeControl(body);
     const code = makeCode();
     const room = newRoomObject({
       code,
+      game,
       createdAt: Date.now(),
       lastActive: Date.now(),
       players: { w: null, b: null },
@@ -1714,8 +1781,9 @@ async function handleApi(req, res, url) {
       result: null,
       rematch: { w: false, b: false },
       chat: [],
-      timeControl,
+      timeControl: game === 'domino' ? { minutes: 0, ms: 0, inc: 0 } : timeControl,
     });
+    if (game === 'domino') room.domino = dominoNewRound();
     room.players[chosen] = { id: session.id, name: session.name };
     rememberRoom(session, code);
     rooms.set(code, room);
@@ -1805,6 +1873,33 @@ async function handleApi(req, res, url) {
     if (room.coach && seat === room.coachSeat) scheduleTeacherComment(room, { fenBefore, mv });
     scheduleBotMove(room);
     return json(res, 200, roomState(room, session));
+  }
+
+  if (req.method === 'POST' && action === 'domino') {
+    if (room.game !== 'domino') return json(res, 400, { error: 'not a domino room' });
+    if (!seat) return json(res, 403, { error: 'spectators cannot play' });
+    if (room.status === 'waiting') return json(res, 409, { error: 'waiting for an opponent' });
+    if (body.next) {
+      if (room.domino.status === 'playing') return json(res, 409, { error: 'the round is still going' });
+      if (room.domino.status === 'matchOver') {
+        room.domino = dominoNewRound();
+        room.rematch = { w: false, b: false };
+        room.status = 'playing';
+        broadcast(room);
+        return json(res, 200, dominoState(room, session));
+      }
+      room.domino = dominoNextRound(room.domino);
+      room.rematch = { w: false, b: false };
+      room.status = 'playing';
+      broadcast(room);
+      return json(res, 200, dominoState(room, session));
+    }
+    const out = dominoPlay(room.domino, seat, { tile: body.tile, end: body.end });
+    if (!out.ok) return json(res, out.error === 'not your turn' ? 409 : 400, { error: out.error });
+    if (room.domino.status === 'matchOver') room.status = 'over';
+    room.rematch = { w: false, b: false };
+    broadcast(room);
+    return json(res, 200, dominoState(room, session));
   }
 
   if (req.method === 'POST' && action === 'resign') {
@@ -1934,6 +2029,12 @@ async function handleApi(req, res, url) {
     // ever learns a suggested move, and a friend calling this gets nothing.
     if (!coachFor(session)) return json(res, 403, { error: 'forbidden' });
     if (!seat) return json(res, 403, { error: 'forbidden' });
+    if (room.game === 'domino') {
+      if (room.status !== 'playing' || room.domino.status !== 'playing') return json(res, 409, { error: 'game is over' });
+      if (room.domino.turn !== seat) return json(res, 409, { error: 'not your turn' });
+      const advice = dominoBestMove(room.domino, seat);
+      return json(res, 200, { tile: advice });
+    }
     if (room.status !== 'playing') return json(res, 409, { error: 'game is over' });
     if (room.chess.turn() !== seat) return json(res, 409, { error: 'not your turn' });
     const now = Date.now();

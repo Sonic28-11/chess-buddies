@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/duo.css" />
     <link rel="stylesheet" href="/analysis.css" />
+    <link rel="stylesheet" href="/domino.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>" />
   </head>
   <body>
@@ -55,6 +56,7 @@
           <button class="tab" type="button" data-tab="eslam" data-i18n="tab.eslam">Eslam</button>
           <button class="tab" type="button" data-tab="learn" data-i18n="tab.learn">learn</button>
           <button class="tab" type="button" data-tab="analysis" data-i18n="tab.analysis">تحليل</button>
+          <button class="tab" type="button" data-tab="domino" data-i18n="tab.domino">دومينو</button>
           <button class="tab" type="button" data-tab="archive" data-i18n="tab.archive">games</button>
           <button class="tab" type="button" data-tab="friends" data-i18n="tab.friends">friends</button>
           <button class="tab" type="button" data-tab="look" data-i18n="tab.look">look</button>
@@ -177,6 +179,11 @@
           <!-- ---------------------------------------------------------- learn -->
           <section class="tab-panel" data-panel="learn" hidden>
             <div id="duoPath" class="duo-path"></div>
+          </section>
+
+          <!-- --------------------------------------------------------- domino -->
+          <section class="tab-panel" data-panel="domino" hidden>
+            <div id="dominoRoot"></div>
           </section>
 
           <!-- ------------------------------------------------------- analysis -->
@@ -330,6 +337,58 @@
               <button id="takebackBtn" class="btn ghost small" type="button" data-i18n="btn.takeback">take back</button>
             </div>
             <p class="hint" id="gentleHint" hidden></p>
+          </aside>
+        </div>
+      </section>
+      <!-- --------------------------------------------------------- domino room -->
+      <section id="domino" class="screen">
+        <header class="topbar">
+          <div class="room-chip">
+            <span class="muted" data-i18n="room.room">room</span>
+            <b id="dCode">·····</b>
+            <span class="d-round" id="dRound"></span>
+            <span class="d-target" id="dTarget"></span>
+            <button id="dLeave" class="ghost" type="button" data-i18n="room.leave">leave</button>
+          </div>
+          <div class="topbar-right">
+            <div id="dStatus" class="status"></div>
+          </div>
+        </header>
+
+        <div class="d-wrap">
+          <div class="d-table">
+            <div class="d-seat foe">
+              <span class="d-name" id="dFoeName">—</span>
+              <span class="d-count" id="dFoeTiles"></span>
+              <span class="d-pips" id="dFoePips"></span>
+              <span class="d-score" id="dScoreFoe">0</span>
+            </div>
+
+            <div class="d-line" id="dLine"></div>
+            <div class="d-ends" id="dEnds"></div>
+
+            <div class="d-seat me">
+              <span class="d-name" id="dMeName">—</span>
+              <span class="d-count" id="dMeTiles"></span>
+              <span class="d-score" id="dScoreMe">0</span>
+            </div>
+
+            <div class="d-hand" id="dHand"></div>
+            <div class="d-pick" id="dPick" hidden></div>
+            <p class="d-say" id="dSay"></p>
+            <div class="d-tip" id="dTip" hidden></div>
+            <button id="dNextRound" class="btn primary wide" type="button" hidden></button>
+          </div>
+
+          <aside class="d-side">
+            <div class="panel chat-panel">
+              <div class="panel-head" data-i18n="chat.title">table talk</div>
+              <div id="dChatLog" class="chat-log"></div>
+              <form id="dChatForm" class="chat-form" autocomplete="off">
+                <input id="dChatInput" maxlength="300" data-i18n-ph="chat.ph" />
+                <button class="btn tiny" type="submit" data-i18n="chat.send">send</button>
+              </form>
+            </div>
           </aside>
         </div>
       </section>

@@ -7,6 +7,7 @@ import { openReplay } from '/replay.js';
 import { mountPath, repaintLesson, isLessonOpen } from '/duo.js';
 import { sfx } from '/sfx.js';
 import { mountAnalysis, repaintAnalysis } from '/analysis.js';
+import { mountDominoTab, dominoApply, repaintDomino, wireDomino, enterDominoScreen } from '/domino.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -112,6 +113,7 @@ function repaint() {
   paintSound();
   renderLearn();
   repaintAnalysis();
+  repaintDomino();
   if (isLessonOpen()) repaintLesson();
   if (S.room) render();
 }
@@ -130,12 +132,35 @@ function showScreen(which) {
   if (which === 'home') checkResume();
   $('#home').classList.toggle('active', which === 'home');
   $('#room').classList.toggle('active', which === 'room');
+  const domino = $('#domino');
+  if (domino) domino.classList.toggle('active', which === 'domino');
+  if (which === 'domino') enterDominoScreen();
   if (typeof renderChallengeBar === 'function') renderChallengeBar();
 }
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
+
+wireDomino({
+  apply: (state) => {
+    if (state && state.game === 'domino') {
+      S.code = state.code;
+      // the code goes in the address bar, so a reload lands back at the table
+      if (location.hash !== '#' + state.code) history.replaceState(null, '', '#' + state.code);
+      showScreen('domino');
+      applyState(state);
+      connectSocket();
+      startPolling();
+    }
+  },
+  toast: (text) => toast(text),
+  leave: () => {
+    S.code = null;
+    S.room = null;
+    showScreen('home');
+  },
+});
 
 /* ------------------------------------------------------------------- boot */
 
@@ -528,7 +553,7 @@ async function guard(fn) {
   }
 }
 
-const TABS = ['play', 'eslam', 'learn', 'analysis', 'archive', 'friends', 'look'];
+const TABS = ['play', 'eslam', 'learn', 'analysis', 'domino', 'archive', 'friends', 'look'];
 
 /** One section at a time, so nothing crowds anything else. */
 function openTab(name) {
@@ -544,6 +569,7 @@ function openTab(name) {
   if (tab === 'archive') renderArchive();
   if (tab === 'learn') renderLearn();
   if (tab === 'analysis') mountAnalysis();
+  if (tab === 'domino') mountDominoTab();
   window.scrollTo(0, 0);
 }
 
@@ -926,6 +952,15 @@ function enterRoom(code, state) {
   S.gridFlip = null;
   history.replaceState(null, '', `#${code}`);
   $('#codeLabel').textContent = code;
+  if (state && state.game === 'domino') {
+    // A domino room has no board, no clocks and no moves: it draws itself.
+    showScreen('domino');
+    dominoApply(state);
+    connectSocket();
+    startPolling();
+    clearInterval(S.clockTimer);
+    return;
+  }
   showScreen('room');
   applyState(state);
   connectSocket();
@@ -1188,6 +1223,14 @@ async function acceptChallenge(id) {
 
 function applyState(st) {
   if (!st || !st.you) return;
+  if (st.game === 'domino') {
+    if (S.room && st.rev < S.rev) return;
+    S.room = st;
+    S.rev = st.rev;
+    S.code = st.code;
+    dominoApply(st);
+    return;
+  }
   if (S.room && st.rev < S.rev) return;
   const prev = S.room;
   const sameRoom = !!(prev && prev.code === st.code);

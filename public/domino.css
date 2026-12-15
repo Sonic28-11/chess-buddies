@@ -1,0 +1,306 @@
+/* الدومينو — the room, the line on the table, and the hand.
+   Same rules as the rest of the site: only the variables style.css already
+   defines, so the room is the white marble or the dark one and never a third
+   colour. Phone first: the hand is the widest thing and nothing scrolls
+   sideways except the line of tiles itself. */
+
+#domino {
+  padding: 14px 12px 28px;
+}
+
+.d-wrap {
+  display: grid;
+  gap: var(--gap);
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.d-table {
+  display: grid;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
+}
+
+/* --------------------------------------------------------------- the seats */
+
+.d-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.d-seat .d-name {
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.d-seat .d-score {
+  margin-inline-start: auto;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.d-seat.foe {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+.d-seat.me {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+#dCode {
+  direction: ltr;
+  unicode-bidi: isolate;
+  letter-spacing: 0.08em;
+}
+
+.d-round,
+.d-target {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- the line */
+
+.d-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 76px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+  direction: ltr;
+  scrollbar-width: thin;
+}
+
+.d-empty {
+  margin: auto;
+  font-size: 13px;
+  color: var(--muted);
+  direction: inherit;
+}
+
+.d-placed {
+  flex: 0 0 auto;
+}
+
+.d-placed.start .dt {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.d-placed.finish .dt {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.d-ends {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  min-height: 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.d-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line-strong);
+}
+
+.d-end b {
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- the hand */
+
+.d-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  min-height: 76px;
+}
+
+.d-tile {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 8px;
+  line-height: 0;
+  transition: transform 0.08s ease;
+}
+
+.d-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.d-tile.can {
+  outline: 2px solid transparent;
+}
+
+.d-tile.can:hover {
+  transform: translateY(-2px);
+}
+
+.d-tile.on .dt {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.d-pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.d-pick-label {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- one domino */
+
+.dt {
+  display: flex;
+  flex-direction: column;
+  width: 34px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #fdfbf6, #efe6d6);
+  box-shadow: 0 2px 5px -2px rgba(20, 12, 4, 0.45), inset 0 0 0 1px rgba(90, 66, 36, 0.35);
+}
+
+.dt.flat {
+  flex-direction: row;
+  width: auto;
+}
+
+.dt-half {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 28px;
+  height: 28px;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow: inset 0 0 0 1px rgba(90, 66, 36, 0.14);
+}
+
+.dt.flat .dt-half {
+  width: 26px;
+  height: 26px;
+}
+
+.dt-half i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: auto;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.dt-half i.on {
+  background: #2a2118;
+}
+
+/* a double stands across the line, the way it is laid on a real table */
+.d-placed.cross .dt {
+  flex-direction: column;
+}
+
+[data-theme="dark"] .dt {
+  background: linear-gradient(160deg, #f6efdf, #e2d6c0);
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(198, 160, 90, 0.4);
+}
+
+/* ------------------------------------------------------------- the talking */
+
+.d-say {
+  margin: 0;
+  min-height: 20px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.d-tip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent);
+  font-size: 13px;
+}
+
+.d-tip-label {
+  font-size: 11px;
+  letter-spacing: var(--head-tracking);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.d-rules {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.d-side .chat-log {
+  max-height: 160px;
+}
+
+@media (max-width: 420px) {
+  #domino {
+    padding: 10px 8px 24px;
+  }
+
+  .dt-half {
+    width: 24px;
+    height: 24px;
+  }
+
+  .dt {
+    width: 30px;
+  }
+
+  .d-hand {
+    gap: 4px;
+  }
+}
