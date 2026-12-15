@@ -6,6 +6,7 @@ import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
 import { openReplay } from '/replay.js';
 import { mountPath, repaintLesson, isLessonOpen } from '/duo.js';
 import { sfx } from '/sfx.js';
+import { mountAnalysis, repaintAnalysis } from '/analysis.js';
 
 const $ = (sel) => document.querySelector(sel);
 const FILES = 'abcdefgh';
@@ -110,6 +111,7 @@ function repaint() {
   wireSound();
   paintSound();
   renderLearn();
+  repaintAnalysis();
   if (isLessonOpen()) repaintLesson();
   if (S.room) render();
 }
@@ -526,7 +528,7 @@ async function guard(fn) {
   }
 }
 
-const TABS = ['play', 'eslam', 'learn', 'archive', 'friends', 'look'];
+const TABS = ['play', 'eslam', 'learn', 'analysis', 'archive', 'friends', 'look'];
 
 /** One section at a time, so nothing crowds anything else. */
 function openTab(name) {
@@ -541,6 +543,7 @@ function openTab(name) {
   }
   if (tab === 'archive') renderArchive();
   if (tab === 'learn') renderLearn();
+  if (tab === 'analysis') mountAnalysis();
   window.scrollTo(0, 0);
 }
 

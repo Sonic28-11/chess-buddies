@@ -1118,6 +1118,100 @@ function pushPresence(room) {
 
 /* ------------------------------------------------------------------ routing */
 
+/* --------------------------------------------------------------- chess.com */
+
+// The analysis page reads his own finished games from chess.com's public API.
+// These are the same endpoints anyone can open in a browser: no login, no
+// scraping, no writing anything back. Answers are cached for a few minutes so
+// one visit is a couple of requests, not twenty, and each visitor gets a small
+// budget so the site never turns into somebody's proxy.
+const chesscomCache = new Map();
+const chesscomBudget = new Map();
+
+function ipOf(req) {
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+}
+
+function chesscomAllowed(ip) {
+  const now = Date.now();
+  const slot = chesscomBudget.get(ip);
+  if (!slot || now > slot.resetAt) {
+    chesscomBudget.set(ip, { count: 1, resetAt: now + 60 * 1000 });
+    return true;
+  }
+  if (slot.count >= 30) return false;
+  slot.count += 1;
+  return true;
+}
+
+async function chesscomJson(pathname) {
+  const hit = chesscomCache.get(pathname);
+  if (hit && hit.until > Date.now()) return hit.data;
+  const answer = await fetch(`https://api.chess.com/pub${pathname}`, {
+    headers: {
+      'user-agent': 'chess-buddies/1.0 (personal chess site, analysis page)',
+      accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (answer.status === 404) throw new Error('not-found');
+  if (!answer.ok) throw new Error(`chess.com said ${answer.status}`);
+  const data = await answer.json();
+  chesscomCache.set(pathname, { data, until: Date.now() + 5 * 60 * 1000 });
+  if (chesscomCache.size > 300) chesscomCache.clear();
+  return data;
+}
+
+function chesscomSide(side) {
+  if (!side) return null;
+  return { username: side.username || '', rating: side.rating || null, result: side.result || null };
+}
+
+function chesscomGame(raw) {
+  const url = String(raw.url || '');
+  const id = (url.match(/(\d{6,})\s*$/) || [])[1] || null;
+  return {
+    id,
+    url,
+    pgn: raw.pgn,
+    timeClass: raw.time_class || '',
+    timeControl: raw.time_control || '',
+    rated: !!raw.rated,
+    endTime: Number(raw.end_time) || 0,
+    white: chesscomSide(raw.white),
+    black: chesscomSide(raw.black),
+    accuracies: raw.accuracies || null,
+    eco: raw.eco || null,
+  };
+}
+
+async function recentChesscomGames(user, limit) {
+  const name = user.toLowerCase();
+  const player = await chesscomJson(`/player/${name}`);
+  const archives = await chesscomJson(`/player/${name}/games/archives`);
+  const months = (archives.archives || []).slice(-2).reverse();
+  const games = [];
+  for (const month of months) {
+    const pathname = String(month).replace('https://api.chess.com/pub', '');
+    let data;
+    try {
+      data = await chesscomJson(pathname);
+    } catch {
+      continue;
+    }
+    for (const raw of data.games || []) {
+      if (raw.rules !== 'chess' || !raw.pgn) continue;
+      games.push(chesscomGame(raw));
+    }
+    if (games.length >= limit * 2) break;
+  }
+  games.sort((a, b) => b.endTime - a.endTime);
+  return {
+    player: { username: player.username || name, name: player.name || '', url: player.url || '' },
+    games: games.slice(0, limit),
+  };
+}
+
 async function handleApi(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
   const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
@@ -1166,6 +1260,21 @@ async function handleApi(req, res, url) {
     saveSoon();
     res.setHeader('set-cookie', sessionCookie(token, req));
     return json(res, 200, { name: account.name, coach: coachFor(session), isOwner: !!account.isOwner });
+  }
+
+  // His own finished games, for the analysis tab. Public data, so it works
+  // before sign-in too, with a per-visitor budget and a cache in front of it.
+  if (req.method === 'GET' && url.pathname === '/api/chesscom/recent') {
+    if (!chesscomAllowed(ipOf(req))) return json(res, 429, { error: 'slow down a bit' });
+    const user = String(url.searchParams.get('user') || '').trim();
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(user)) return json(res, 400, { error: 'bad name' });
+    const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 12));
+    try {
+      return json(res, 200, await recentChesscomGames(user, limit));
+    } catch (err) {
+      const missing = String((err && err.message) || '') === 'not-found';
+      return json(res, missing ? 404 : 502, { error: missing ? 'no such player' : 'chess.com is not answering' });
+    }
   }
 
   const session = sessionFrom(req);
@@ -1848,6 +1957,7 @@ const MIME = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
+  '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -1856,6 +1966,11 @@ function serveStatic(req, res, url) {
   if (rel === '/') rel = '/index.html';
   if (rel === '/vendor/chess.js') {
     return sendFile(res, path.join(__dirname, 'lib', 'chess.js'), '.js');
+  }
+  // The analysis page loads the engine in the browser; the wasm stays in one
+  // place on disk instead of being copied into public/.
+  if (rel === '/engine/stockfish-19-lite-single.wasm') {
+    return sendFile(res, path.join(__dirname, 'lib', 'stockfish', 'stockfish-19-lite-single.wasm'), '.wasm');
   }
   const filePath = path.join(PUBLIC_DIR, rel);
   if (!filePath.startsWith(PUBLIC_DIR)) {

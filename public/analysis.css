@@ -1,0 +1,603 @@
+/* Tag colours for the grades, one set per look. The rest of the page reads the
+   site's own variables, so nothing here invents a palette. */
+[data-theme="white"] {
+  --an-bad: #a8322a;
+  --an-warn: #a8641a;
+  --an-meh: #7f6a1f;
+  --an-good: #2f6b52;
+}
+
+[data-theme="dark"] {
+  --an-bad: #e28d80;
+  --an-warn: #d9a856;
+  --an-meh: #cbb571;
+  --an-good: #7fc7a6;
+}
+
+/* تحليل — the analysis page.
+   Two looks only: everything below reads the same variables as the rest of the
+   site (style.css), so the page is white marble or the dark room and never a
+   third colour. Mobile first: one column, the board is the widest thing on
+   screen and nothing scrolls sideways. */
+
+.an-root {
+  display: grid;
+  gap: var(--gap);
+}
+
+.an-card {
+  display: grid;
+  gap: 12px;
+}
+
+.an-src {
+  display: flex;
+  gap: 6px;
+}
+
+.an-pane {
+  display: grid;
+  gap: 10px;
+}
+
+.an-pgn {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  direction: ltr;
+  text-align: left;
+}
+
+.an-hint {
+  min-height: 0;
+  margin: 0;
+}
+
+.an-games {
+  display: grid;
+  gap: 6px;
+}
+
+.an-games-head {
+  font-size: 12px;
+  letter-spacing: var(--head-tracking);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.an-game {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'foe res' 'meta meta';
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.an-game:hover {
+  border-color: var(--accent);
+}
+
+.an-game-foe {
+  grid-area: foe;
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-game-meta {
+  grid-area: meta;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-game-date {
+  display: none;
+}
+
+.an-game-res {
+  grid-area: res;
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.an-game-res.win {
+  color: var(--an-good);
+}
+
+.an-game-res.loss {
+  color: var(--an-bad);
+}
+
+.an-game-res.draw {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- progress */
+
+.an-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.an-progress-text {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.an-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.an-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary-b), var(--primary-a));
+  transition: width 0.2s ease;
+}
+
+/* --------------------------------------------------------------- summary */
+
+.an-head {
+  display: grid;
+  gap: 10px;
+}
+
+.an-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.an-vs {
+  font-size: 13.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.an-vs b {
+  color: var(--text);
+  padding: 0 4px;
+}
+
+.an-side-switch {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.an-side {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.an-side.on {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.an-big {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.an-acc {
+  display: grid;
+}
+
+.an-acc-num {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.an-acc-num i {
+  font-style: normal;
+  font-size: 17px;
+  color: var(--muted);
+  margin-inline-start: 2px;
+}
+
+.an-acc-label {
+  font-size: 12px;
+  letter-spacing: var(--head-tracking);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.an-counts {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-counts li {
+  display: grid;
+  justify-items: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.an-counts b {
+  font-size: 18px;
+  color: var(--text);
+}
+
+.an-counts .blunder b {
+  color: var(--an-bad);
+}
+
+.an-counts .mistake b {
+  color: var(--an-warn);
+}
+
+.an-counts .inaccuracy b {
+  color: var(--an-meh);
+}
+
+.an-site,
+.an-turn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.an-turn b {
+  color: var(--text);
+  unicode-bidi: isolate;
+}
+
+.an-turn .an-sep {
+  color: var(--dim);
+}
+
+.an-pattern-ex bdi {
+  unicode-bidi: isolate;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.an-graph {
+  margin: 2px 0 0;
+}
+
+.an-graph svg {
+  width: 100%;
+  height: 64px;
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.an-graph-mid {
+  stroke: var(--line-strong);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+}
+
+.an-graph-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ------------------------------------------------------------ move list */
+
+.an-moves {
+  display: grid;
+  gap: 6px;
+}
+
+.an-moves-head {
+  font-size: 12px;
+  letter-spacing: var(--head-tracking);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.an-moves-list {
+  display: grid;
+  max-height: min(58vh, 460px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+
+.an-move {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 13.5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.an-move:last-child {
+  border-bottom: 0;
+}
+
+.an-move.mine .an-move-san {
+  font-weight: 700;
+}
+
+.an-move-no {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-move-san {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  direction: ltr;
+  text-align: start;
+}
+
+.an-move-mark {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.an-move-mark.blunder {
+  color: var(--an-bad);
+}
+
+.an-move-mark.mistake {
+  color: var(--an-warn);
+}
+
+.an-move-mark.inaccuracy {
+  color: var(--an-meh);
+}
+
+.an-move-eval {
+  direction: ltr;
+  font-size: 11.5px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+  text-align: end;
+}
+
+.an-move-best {
+  grid-column: 2 / -1;
+  unicode-bidi: plaintext;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- patterns */
+
+.an-patterns {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.an-pattern-list {
+  display: grid;
+  gap: 8px;
+}
+
+.an-pattern {
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.an-pattern-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.an-pattern-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.an-pattern-ex {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.an-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.an-advice-head {
+  font-size: 12px;
+  letter-spacing: var(--head-tracking);
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.an-advice {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.an-start {
+  margin-top: 6px;
+}
+
+/* ------------------------------------------------------------- training */
+
+.an-train-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.an-chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+}
+
+.an-chip.soft {
+  color: var(--muted);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-board-wrap {
+  display: grid;
+  place-items: center;
+  padding: 6px 0 2px;
+}
+
+.an-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: min(84vw, 320px);
+  aspect-ratio: 1 / 1;
+  direction: ltr;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--board-shadow);
+}
+
+.an-sq {
+  position: relative;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: var(--sq-light);
+}
+
+.an-sq.dark {
+  background: var(--sq-dark);
+}
+
+.an-sq img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: var(--pc-shadow);
+}
+
+.an-sq.sel::before,
+.an-sq.last::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--hl-last);
+}
+
+.an-sq.target::after {
+  content: '';
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: var(--target);
+  box-shadow: 0 0 0 1px var(--target-ring);
+}
+
+.an-sq.check::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--check);
+}
+
+.an-prompt {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.an-say {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  padding: 10px 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+@media (max-width: 420px) {
+  .an-acc-num {
+    font-size: 34px;
+  }
+
+  .an-counts {
+    gap: 8px;
+  }
+
+  .an-move {
+    grid-template-columns: 28px 1fr auto auto;
+    font-size: 13px;
+  }
+}

@@ -315,6 +315,34 @@ Any signed-in account can play without a code or a friend request:
   search and cannot switch it off. Everyone else's room state still carries no
   hint, and their hint requests still get a 403.
 
+## تحليل: the analysis tab
+
+A tab that reads games that are already finished. It never suggests a move while
+a game is being played: chess.com counts any outside help during a game as
+cheating, so this page only opens games that are over.
+
+- **Bring a game**: paste a PGN, or type a chess.com name and pick from the last
+  games on it, or paste a game link. The games come from chess.com's public read
+  API (`api.chess.com`) through `/api/chesscom/recent`, which caches answers for
+  five minutes and gives each visitor a small budget. Nothing is written back to
+  chess.com and no login is involved.
+- **The engine** is Stockfish, running in the visitor's own browser as a Web
+  Worker (`public/engine/`). Nothing is analysed on the server, so the numbers
+  cost the host nothing and a phone that is offline for a moment still finishes
+  the game it started.
+- **What comes out**: a grade for every move (blunder / mistake / inaccuracy, by
+  how much of the win chance it gave away), the accuracy of both sides, the eval
+  line, where the game turned, the habits that repeat across the games he has
+  brought, and two or three things to practise.
+- **فكر معايا**: a position from his own game. He says the move and why, and
+  only then does the engine answer with its own move and what that move does.
+
+The maths is the published one, not invented: the win-percentage curve and the
+per-move accuracy are Lichess's, and a game's accuracy is the harmonic mean of
+its moves, so one disaster is not averaged away by forty easy moves. Grades use
+win chance, not raw pawns, so a three-pawn slip in an already lost position is
+not called a blunder.
+
 ## Keeping accounts on a free host
 
 A free host has no disk, so the files in `data/` do not survive a deploy. The
@@ -370,6 +398,12 @@ public/pieces/merida/  twelve SVGs
 public/pieces/README.md  where the piece art comes from and its licence
 public/lines.js        the end-of-game lines (edit these freely)
 public/style.css       everything visual
+public/analysis.css    the analysis tab's own styles, on the same variables
+public/analysis.js     the analysis tab: sources, progress, summary, training
+public/analysis-core.js  reading a PGN, grading moves, accuracy, habits, the deck
+public/analysis-engine.js  a small client for the engine worker in the browser
+public/analysis-board.js   the board the training mode shows
+public/engine/         Stockfish 19 Lite, served to the browser, GPL-3.0
 test/api-test.mjs      server tests: accounts, the coach gate, rules, restart (no deps)
 test/clock-test.mjs    the clock: flag falls on the server, no free time, no-clock games
 test/lines-test.mjs    the celebration lines: pools, no repeats, no mention of help
@@ -381,6 +415,8 @@ test/db-test.mjs       the database path: accounts come back with the local file
 test/friends-test.mjs  two browsers: add a friend, challenge, land on the same board
 test/coach-test.mjs    Eslam beside the board in bot games: he grades the move you played
 test/eslam-test.mjs    Eslam as the opponent: level up front, no clock, he plays and talks
+test/analysis-test.mjs the analysis maths: PGN, grades, accuracy, habits (no browser)
+test/analysis-ui-test.mjs the analysis tab on a phone: a real game, both looks, both languages
 ```
 
 `npm test` runs all of them. The browser suites need puppeteer-core and a local
@@ -392,12 +428,16 @@ CHROME=/usr/bin/google-chrome npm test
 ```
 
 Individual suites: `npm run test:api`, `test:clock`, `test:ui`, `test:features`,
-`test:social`, `test:db`, `test:friends`.
+`test:social`, `test:db`, `test:friends`, `npm run test:analysis`.
 Set `SHOTS=/some/dir` to keep the screenshots the browser tests take.
 
 ## Known limits
 
 - No increments, no draw offers, no undo, no move history beyond the list.
+- The analysis engine is the Lite build at depth 11 (15 on the deeper setting):
+  it finds the mistakes a person at this level makes, and its own numbers are a
+  little kinder than chess.com's game review. The page shows chess.com's number
+  next to its own when the game came from there, so the two can be compared.
 - A clock keeps running across a server restart from the time it had saved;
   downtime is not charged to the player on move, so a redeploy cannot lose a
   game by itself.

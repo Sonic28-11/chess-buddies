@@ -31,6 +31,7 @@
     <meta name="apple-mobile-web-app-title" content="نادي الشطرنج" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/duo.css" />
+    <link rel="stylesheet" href="/analysis.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>" />
   </head>
   <body>
@@ -53,6 +54,7 @@
           <button class="tab active" type="button" data-tab="play" data-i18n="tab.play">play</button>
           <button class="tab" type="button" data-tab="eslam" data-i18n="tab.eslam">Eslam</button>
           <button class="tab" type="button" data-tab="learn" data-i18n="tab.learn">learn</button>
+          <button class="tab" type="button" data-tab="analysis" data-i18n="tab.analysis">تحليل</button>
           <button class="tab" type="button" data-tab="archive" data-i18n="tab.archive">games</button>
           <button class="tab" type="button" data-tab="friends" data-i18n="tab.friends">friends</button>
           <button class="tab" type="button" data-tab="look" data-i18n="tab.look">look</button>
@@ -175,6 +177,11 @@
           <!-- ---------------------------------------------------------- learn -->
           <section class="tab-panel" data-panel="learn" hidden>
             <div id="duoPath" class="duo-path"></div>
+          </section>
+
+          <!-- ------------------------------------------------------- analysis -->
+          <section class="tab-panel" data-panel="analysis" hidden>
+            <div id="analysisRoot" class="an-root"></div>
           </section>
 
           <!-- -------------------------------------------------------- friends -->
