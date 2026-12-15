@@ -1,9 +1,9 @@
 // الدومينو على الموقع: غرفة زي غرفة الشطرنج، بس الحجر بدل البورد.
 //
-// The server owns the game: it deals, it decides what is legal, it counts the
-// fives. This file draws what the server says and sends back what the player
-// taps. The opponent's tiles are never in the state until the round is over, so
-// there is nothing here to peek at.
+// The server owns the game: it deals, it decides what is legal, it draws from
+// the boneyard and it counts the round. This file draws what the server says and
+// sends back what the player taps. The opponent's tiles are never in the state
+// until the round is over, so there is nothing here to peek at.
 import { t, getLang, applyLang } from '/i18n.js';
 
 const PIPS = {
@@ -187,6 +187,10 @@ function paint() {
       .join('');
   }
   $('#dEnds').innerHTML = endsLabel(state);
+  const pile = $('#dBoneyard');
+  if (pile) pile.textContent = state.boneyard === undefined || state.boneyard === null ? '' : t('dm.boneyard', { n: state.boneyard });
+  const mePips = $('#dMePips');
+  if (mePips) mePips.textContent = state.myPips ? t('dm.pips', { n: state.myPips }) : '';
 
   // my hand
   const hand = $('#dHand');
@@ -221,13 +225,20 @@ function paint() {
 
   // the line under the hand: whose turn, and what just happened
   const say = $('#dSay');
-  const last = (state.log || []).filter((entry) => !entry.pass).slice(-1)[0];
+  const events = (state.log || []).filter((entry) => entry.draw || entry.pass);
+  const lastEvent = events.slice(-1)[0];
+  const opening = !state.board || !state.board.length ? state.openingTile : null;
   let text = '';
   if (waiting) text = t('dm.needTwo');
   else if (roundOver) text = roundText(state);
+  else if (opening && state.turn === seat) text = t('dm.mustOpen', { tile: `${opening[0]}-${opening[1]}` });
+  else if (opening) text = t('dm.theyOpen', { name: seatName(state, foeSeat) });
   else if (state.turn === seat) text = t('dm.yourTurn');
   else text = t('dm.theirTurn', { name: seatName(state, foeSeat) });
-  if (!roundOver && !waiting && last && last.points) text += ` · ${t('dm.fiveScored', { n: last.points })}`;
+  if (!roundOver && !waiting && lastEvent) {
+    const who = lastEvent.seat === seat ? t('dm.you') : seatName(state, lastEvent.seat);
+    text += ` · ${lastEvent.draw ? t('dm.drew', { name: who, n: lastEvent.draw }) : t('dm.passed', { name: who })}`;
+  }
   say.textContent = text;
   const status = $('#dStatus');
   if (status) {
@@ -250,10 +261,10 @@ function paint() {
 
 function hintFacts(hint) {
   const bits = [];
-  if (hint.points) bits.push(t('dm.hintPoints', { n: hint.points }));
   if (hint.finishes) bits.push(t('dm.hintFinishes'));
   else if (hint.blocks) bits.push(t('dm.hintBlocks'));
-  if (hint.reply) bits.push(t('dm.hintReply', { n: hint.reply }));
+  else if (hint.keeps) bits.push(t('dm.hintKeeps'));
+  if (hint.foeMoves === 0) bits.push(t('dm.hintFoeStuck'));
   return bits.join(' · ') || t('dm.hintQuiet');
 }
 

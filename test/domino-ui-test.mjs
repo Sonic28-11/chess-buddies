@@ -92,6 +92,8 @@ const view = (page) => page.evaluate(() => ({
   hand: document.querySelectorAll('.d-tile').length,
   enabled: [...document.querySelectorAll('.d-tile')].filter((b) => !b.disabled).length,
   ends: (document.querySelector('#dEnds') || {}).textContent || '',
+  pile: (document.querySelector('#dBoneyard') || {}).textContent || '',
+  pips: (document.querySelector('#dMePips') || {}).textContent || '',
   mine: (document.querySelector('#dScoreMe') || {}).textContent || '',
   theirs: (document.querySelector('#dScoreFoe') || {}).textContent || '',
   tip: document.querySelector('#dTip') && !document.querySelector('#dTip').hidden ? document.querySelector('#dTip').textContent.trim() : null,
@@ -116,6 +118,7 @@ try {
   ok(tab.title === 'دومينو', 'the tab opens with its own card', tab.title);
   ok(tab.create.length > 4, 'there is a button to open a room', tab.create);
   ok(/٢٨|28/.test(tab.rules), 'the rules are written out', tab.rules.slice(0, 60));
+  ok(/٧|seven/.test(tab.rules) && /الطرابيزة|boneyard/.test(tab.rules), 'and they say seven each with a boneyard', tab.rules.slice(0, 120));
   await owner.screenshot({ path: path.join(SHOTS, '1-tab.png') });
 
   await owner.evaluate(() => document.querySelector('#dCreate').click());
@@ -123,8 +126,9 @@ try {
   const code = await owner.$eval('#dCode', (el) => el.textContent.trim());
   ok(/^[A-Z0-9]{4,6}$/.test(code), 'a room opens with a code', code);
   const waiting = await view(owner);
-  ok(waiting.hand === 14, 'the owner is dealt fourteen tiles', waiting.hand);
-  ok(waiting.tiles === 14, 'every tile is drawn', waiting.tiles);
+  ok(waiting.hand === 7, 'the owner is dealt seven tiles', waiting.hand);
+  ok(waiting.tiles === 7, 'every tile is drawn', waiting.tiles);
+  ok(/14|١٤/.test(waiting.pile), 'the boneyard shows fourteen face down', waiting.pile);
   ok(waiting.pips > 0, 'and the pips are drawn on them', waiting.pips);
   ok(/مستني|waiting/.test(waiting.say + waiting.status), 'it says it is waiting for the other side', waiting.say);
   await owner.screenshot({ path: path.join(SHOTS, '2-waiting.png') });
@@ -141,7 +145,7 @@ try {
   }, code);
   await sleep(1400);
   const joined = await view(friend);
-  ok(joined.hand === 14, 'the friend is dealt fourteen too', joined.hand);
+  ok(joined.hand === 7, 'the friend is dealt seven too', joined.hand);
   ok(joined.line === 0, 'the table starts empty');
   ok((await view(owner)).status.length > 0, 'the owner sees whose turn it is', (await view(owner)).status);
   await owner.screenshot({ path: path.join(SHOTS, '3-owner-turn.png') });
@@ -185,7 +189,9 @@ try {
   }
   const midOwner = await view(owner);
   ok(midOwner.line >= 2, 'tiles are on the table after a few moves', midOwner.line);
-  ok(midOwner.hand < 14, 'and the hands are shrinking', midOwner.hand);
+  const pileN = Number((String(midOwner.pile).match(/\d+/) || [0])[0]);
+  ok(Number.isFinite(pileN) && pileN <= 14, 'the boneyard count is on the table and never grows', midOwner.pile);
+  ok(midOwner.hand <= 7 || pileN < 14, 'a hand over seven means tiles were drawn out of the boneyard', { hand: midOwner.hand, pile: midOwner.pile });
   ok(/[0-9]/.test(midOwner.ends), 'the open ends are shown', midOwner.ends);
   ok(ownerTipSeen, 'the owner sees the coach beside the table', ownerTipSeen);
   ok(!friendTipSeen, 'the friend never sees it', friendTipSeen);

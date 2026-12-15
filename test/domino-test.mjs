@@ -1,5 +1,10 @@
 // الدومينو: the rules on their own, then the room over HTTP.
 //
+// The rules under test are the published Egyptian 1v1 ones: seven each and a
+// fourteen-tile boneyard, draw until you can play, nothing scored during play,
+// the round pays the opponent's whole hand, a blocked round pays the whole hand
+// to the lighter side, and the match is to 101.
+//
 //   node test/domino-test.mjs
 //
 import { spawn } from 'node:child_process';
@@ -10,11 +15,14 @@ import { fileURLToPath } from 'node:url';
 import {
   TILES,
   TARGET,
+  HAND_SIZE,
   newRound,
   nextRound,
   play,
   legalMoves,
+  legalFor,
   canPlay,
+  openingOf,
   endsOf,
   pips,
   handPips,
@@ -46,33 +54,62 @@ function ok(cond, label, extra) {
 ok(TILES.length === 28, 'a double-six set is 28 tiles', TILES.length);
 ok(TILES.every((t) => t[0] <= t[1] && t[1] <= 6), 'every tile is ordered and inside the set');
 ok(new Set(TILES.map((t) => `${t[0]}-${t[1]}`)).size === 28, 'no tile repeats');
+ok(TARGET === 101, 'the match is to 101', TARGET);
+ok(HAND_SIZE === 7, 'a hand is seven tiles', HAND_SIZE);
+
+/* -------------------------------------------------------------- the deal */
 
 const round = newRound({ rand: () => 0.5 });
-ok(round.hands.w.length === 14 && round.hands.b.length === 14, 'fourteen each', [round.hands.w.length, round.hands.b.length]);
-const dealt = [...round.hands.w, ...round.hands.b].map((t) => `${t[0]}-${t[1]}`);
-ok(new Set(dealt).size === 28, 'all 28 tiles are dealt, none left over');
-ok(['w', 'b'].includes(round.turn), 'somebody starts', round.turn);
+ok(round.hands.w.length === 7 && round.hands.b.length === 7, 'seven tiles each', [round.hands.w.length, round.hands.b.length]);
+ok(round.boneyard.length === 14, 'fourteen face down in the boneyard', round.boneyard.length);
+const dealt = [...round.hands.w, ...round.hands.b, ...round.boneyard].map((t) => `${t[0]}-${t[1]}`);
+ok(dealt.length === 28 && new Set(dealt).size === 28, 'the whole set is accounted for, none twice');
 ok(round.status === 'playing' && round.board.length === 0, 'the board starts empty');
 ok(round.scores.w === 0 && round.scores.b === 0, 'the scores start at nothing');
 
-// the holder of 6-6 starts
-const sixSix = newRound({ rand: (() => { let i = 0; return () => [0.99, 0.98][i++ % 2]; })() });
-const holder = sixSix.hands.w.some((t) => t[0] === 6 && t[1] === 6) ? 'w' : sixSix.hands.b.some((t) => t[0] === 6 && t[1] === 6) ? 'b' : null;
-ok(holder === null || sixSix.turn === holder, 'the double six starts the round', { turn: sixSix.turn, holder });
+/* -------------------------------------------------------------- who opens */
+
+const withDosh = { w: [[1, 2]], b: [[6, 6], [0, 0]] };
+ok(openingOf(withDosh).seat === 'b' && openingOf(withDosh).tile[0] === 6, 'the double six opens when it was dealt', openingOf(withDosh));
+const noDosh = { w: [[5, 5]], b: [[3, 3]] };
+ok(openingOf(noDosh).seat === 'w' && openingOf(noDosh).tile[0] === 5, 'with the dosh in the boneyard the highest double opens', openingOf(noDosh));
+const noDoubles = { w: [[6, 5]], b: [[5, 4]] };
+ok(openingOf(noDoubles).seat === 'w' && openingOf(noDoubles).tile[0] === 6, 'no doubles at all: the heaviest tile opens', openingOf(noDoubles));
+const samePips = { w: [[5, 4]], b: [[6, 3]] };
+ok(openingOf(samePips).seat === 'b', 'a tie on pips goes to the higher face', openingOf(samePips));
+
+const opened = newRound({ rand: () => 0.5 });
+const opener = openingOf(opened.hands);
+ok(opened.turn === opener.seat, 'the deal makes that side the one on move', { turn: opened.turn, opener });
+ok(JSON.stringify(opened.openingTile) === JSON.stringify(opener.tile), 'and the tile it must open with is on the table state', opened.openingTile);
 
 // a hand-built position so the arithmetic is checkable by eye
-function position({ hand, foeHand, board = [], turn = 'w', scores = { w: 0, b: 0 } }) {
+function position({ hand, foeHand, board = [], turn = 'w', scores = { w: 0, b: 0 }, boneyard = [], openingTile = null }) {
   return {
     round: 1,
     scores: { ...scores },
     hands: { w: hand.map((t) => [...t]), b: foeHand.map((t) => [...t]) },
+    boneyard: boneyard.map((t) => [...t]),
     board: board.map((t) => ({ a: t[0], b: t[1] })),
     turn,
+    openingTile: openingTile ? [...openingTile] : null,
     log: [],
     status: 'playing',
     result: null,
   };
 }
+
+/* ------------------------------------------------------- the opening tile */
+
+const openState = position({ hand: [[6, 6], [2, 3]], foeHand: [[1, 1]], openingTile: [6, 6] });
+ok(legalFor(openState, 'w').length === 1, 'only the double may open the round', legalFor(openState, 'w'));
+const wrongOpen = play(openState, 'w', { tile: [2, 3], end: 'r' });
+ok(!wrongOpen.ok && /double/.test(wrongOpen.error), 'opening with anything else is refused', wrongOpen);
+ok(play(openState, 'w', { tile: [6, 6], end: 'r' }).ok, 'the double goes down');
+ok(openState.board.length === 1 && openState.board[0].a === 6 && openState.board[0].b === 6, 'and it is on the table', openState.board);
+ok(openState.openingTile !== null, 'the requirement stays on the state for the record');
+
+/* -------------------------------------------------------- matching and ends */
 
 ok(legalMoves([], [[1, 2], [3, 4]]).length === 2, 'on an empty board every tile can go down');
 const line = [{ a: 3, b: 5 }];
@@ -83,84 +120,106 @@ ok(moves.some((m) => m.tile[0] === 2 && m.end === 'l'), 'a 3 can go on the open 
 ok(!moves.some((m) => m.tile[0] === 0), 'a tile that matches nothing is not offered');
 ok(endsOf(line).left === 3 && endsOf(line).right === 5, 'the two open ends are read off the line');
 
-// five count: the 3 is open on the left, the 2 on the right
-const s1 = position({ hand: [[4, 2], [6, 6]], foeHand: [[1, 1]], board: [[2, 3]] });
-const out1 = play(s1, 'w', { tile: [4, 2], end: 'l' });
-ok(out1.ok, 'a legal tile goes down', out1);
-ok(s1.board.length === 2 && s1.board[0].a === 4 && s1.board[0].b === 2, 'it lands on the end it was played to', s1.board);
-ok(s1.scores.w === 0, 'seven on the ends is not a five', s1.scores);
-
-const s2 = position({ hand: [[5, 0], [2, 4]], foeHand: [[1, 1]], board: [[3, 2]] });
-const out2 = play(s2, 'w', { tile: [2, 4], end: 'r' });
-ok(out2.ok && s2.scores.w === 0, 'a non-five scores nothing', s2.scores);
-
-// 3 and 2 are open; a 2-2 on the right keeps the 2, so 3 + 2 = 5
-const s3 = position({ hand: [[2, 2]], foeHand: [[1, 1]], board: [[3, 2]] });
-const out3 = play(s3, 'w', { tile: [2, 2], end: 'r' });
-ok(out3.ok && s3.scores.w === 5, 'two and three make five', s3.scores);
-ok(s3.log[s3.log.length - 1].points === 5, 'the log records the points');
-
-// a double five on the table: playing the other double five leaves 5 and 5
-const s4 = position({ hand: [[5, 5]], foeHand: [[1, 1]], board: [[5, 5]] });
-const out4 = play(s4, 'w', { tile: [5, 5], end: 'r' });
-ok(out4.ok && s4.scores.w === 10, 'five and five make ten', s4.scores);
-
 // a turn out of order, a tile that is not yours, an end that does not fit
 const s5 = position({ hand: [[1, 1]], foeHand: [[2, 2]], board: [[3, 4]] });
 ok(!play(s5, 'b', { tile: [2, 2], end: 'l' }).ok, 'the wrong side cannot move');
 ok(!play(s5, 'w', { tile: [2, 2], end: 'l' }).ok, 'a tile that is not in the hand is refused');
 ok(!play(s5, 'w', { tile: [1, 1], end: 'l' }).ok, 'a tile that does not fit the end is refused');
 
-// going out ends the round: the loser's pips, in fives
-const s6 = position({ hand: [[5, 5]], foeHand: [[6, 6], [4, 4]], board: [[2, 5]] });
+/* ------------------------------------------------------- nothing for fives */
+
+const five = position({ hand: [[2, 2], [6, 6]], foeHand: [[1, 1], [3, 4]], board: [[3, 2]] });
+const outFive = play(five, 'w', { tile: [2, 2], end: 'r' });
+ok(outFive.ok, 'a tile that makes five on the ends goes down', outFive);
+ok(five.scores.w === 0 && five.scores.b === 0, 'and it scores nothing: the round is the only score', five.scores);
+ok(!('points' in five.log[five.log.length - 1]), 'the log keeps no points during play', five.log);
+
+/* ----------------------------------------------------------- the draw rule */
+
+const drew = position({ hand: [[2, 2], [6, 6]], foeHand: [[5, 5]], board: [[3, 2]], boneyard: [[3, 6], [4, 4], [6, 6]] });
+const drewOut = play(drew, 'w', { tile: [2, 2], end: 'r' });
+ok(drewOut.ok, 'the move goes down', drewOut);
+ok(drew.turn === 'b', 'the turn passes to the other side', drew.turn);
+ok(drew.log.some((e) => e.seat === 'b' && e.draw === 3), 'the side that cannot play drew until it could', drew.log);
+ok(drew.hands.b.length === 4, 'the drawn tiles are in its hand', drew.hands.b.length);
+ok(drew.boneyard.length === 0, 'and they came out of the boneyard', drew.boneyard.length);
+ok(!drew.log.some((e) => e.pass), 'nobody passed while the boneyard had tiles', drew.log);
+
+const drewThenStuck = position({ hand: [[2, 2], [3, 3]], foeHand: [[5, 5]], board: [[3, 2]], boneyard: [[4, 4], [6, 6]] });
+play(drewThenStuck, 'w', { tile: [2, 2], end: 'r' });
+ok(drewThenStuck.log.some((e) => e.seat === 'b' && e.pass), 'with the boneyard empty and nothing fitting, that side passes', drewThenStuck.log);
+ok(drewThenStuck.turn === 'w' && drewThenStuck.status === 'playing', 'and the turn comes back to the other side', { turn: drewThenStuck.turn, status: drewThenStuck.status });
+
+/* --------------------------------------------------------- going out pays */
+
+const s6 = position({ hand: [[5, 5]], foeHand: [[6, 4], [3, 0]], board: [[2, 5]] });
 const out6 = play(s6, 'w', { tile: [5, 5], end: 'r' });
 ok(out6.ok, 'the last tile goes down', out6);
 ok(s6.status === 'roundOver', 'the round is over', s6.status);
 ok(s6.result && s6.result.winner === 'w' && s6.result.reason === 'domino', 'the one who went out wins', s6.result);
-ok(s6.result.points === 20, 'twenty pips is twenty points', s6.result);
-ok(s6.scores.w === 20, 'and the score is the round', s6.scores);
+ok(s6.result.points === 13, 'the other hand is paid whole: thirteen pips is thirteen points', s6.result);
+ok(s6.scores.w === 13, 'and the score is the round', s6.scores);
 
-// a closed board: nobody can move, the lighter hand takes the difference
+/* ------------------------------------------------------------ the القفلة */
+
 const s7 = position({ hand: [[6, 6], [5, 5]], foeHand: [[2, 2]], board: [[6, 4]] });
 const out7 = play(s7, 'w', { tile: [6, 6], end: 'l' });
 ok(out7.ok && s7.status === 'roundOver', 'a closed board ends the round', s7.status);
 ok(s7.result.reason === 'blocked', 'and it says why', s7.result);
-ok(s7.result.winner === 'b', 'the lighter hand wins a blocked round', s7.result);
-ok(s7.result.points === 5, 'ten against four is six, so five', s7.result);
+ok(s7.result.winner === 'b', 'the lighter hand takes a blocked round', s7.result);
+ok(s7.result.points === 10 && s7.result.points !== 6, 'it takes the whole hand, not the difference', s7.result);
+ok(s7.scores.b === 10, 'and the score says so', s7.scores);
 
-// a passed turn: the opponent cannot answer, so the same side plays again
-const s8 = position({ hand: [[1, 2], [3, 4]], foeHand: [[6, 6]], board: [[2, 3]] });
-const out8 = play(s8, 'w', { tile: [1, 2], end: 'l' });
-ok(out8.ok, 'a tile that shuts the other side out', out8);
-ok(s8.turn === 'w', 'the same side plays again', s8.turn);
-ok(s8.log.some((entry) => entry.pass), 'and the pass is written in the log');
+const tie = position({ hand: [[2, 2], [5, 5]], foeHand: [[4, 6]], board: [[3, 2]] });
+play(tie, 'w', { tile: [2, 2], end: 'r' });
+ok(tie.status === 'roundOver' && tie.result.reason === 'blocked', 'equal hands close the round too', tie.result);
+ok(tie.result.winner === null && tie.result.points === 0, 'a tied block pays nobody', tie.result);
+ok(tie.scores.w === 0 && tie.scores.b === 0, 'and the scores do not move', tie.scores);
 
-// the match ends at the target
-const s9 = position({ hand: [[5, 5]], foeHand: [[6, 6]], board: [[5, 5]], scores: { w: 85, b: 0 } });
+/* -------------------------------------------------------------- the match */
+
+const s9 = position({ hand: [[5, 5]], foeHand: [[6, 6]], board: [[2, 5]], scores: { w: 88, b: 0 } });
 play(s9, 'w', { tile: [5, 5], end: 'r' });
-ok(s9.status === 'matchOver', 'a hundred points ends the match', s9.status);
-ok(s9.scores.w >= TARGET, 'the winner is past the target', s9.scores);
+ok(s9.scores.w === 100, 'eighty eight plus twelve is a hundred', s9.scores);
+ok(s9.status === 'roundOver', 'a hundred does not win: the target is 101', s9.status);
 
-// the next round keeps the scores and starts with the winner
+const s9b = position({ hand: [[5, 5]], foeHand: [[6, 6]], board: [[2, 5]], scores: { w: 90, b: 0 } });
+play(s9b, 'w', { tile: [5, 5], end: 'r' });
+ok(s9b.status === 'matchOver', 'past 101 the match is over', s9b.status);
+ok(s9b.scores.w >= TARGET, 'the winner is past the target', s9b.scores);
+
+/* --------------------------------------------------------- the next round */
+
 const s10 = position({ hand: [[5, 5]], foeHand: [[6, 6]], board: [[2, 5]] });
 play(s10, 'w', { tile: [5, 5], end: 'r' });
 const next = nextRound(s10, () => 0.4);
 ok(next.round === 2, 'the round number goes up', next.round);
 ok(next.scores.w === s10.scores.w, 'the score carries over', next.scores);
-ok(next.turn === 'w', 'the round winner starts the next one', next.turn);
-ok(next.hands.w.length === 14 && next.hands.b.length === 14, 'a fresh fourteen each');
+ok(next.turn === 'w', 'the side that took the round starts the next one', next.turn);
+ok(next.openingTile === null, 'and it may open with any tile', next.openingTile);
+ok(next.hands.w.length === 7 && next.boneyard.length === 14, 'a fresh seven each and a full boneyard', [next.hands.w.length, next.boneyard.length]);
+
+const afterTie = nextRound(tie, () => 0.4);
+ok(afterTie.openingTile !== null, 'after a tied block the highest double opens again', afterTie.openingTile);
+
+const afterBlock = nextRound(s7, () => 0.4);
+ok(afterBlock.turn === 'b' && afterBlock.openingTile === null, 'after a blocked round the side that took it opens freely', { turn: afterBlock.turn, openingTile: afterBlock.openingTile });
 
 /* ------------------------------------------------------------------- coach */
 
-const hintState = position({ hand: [[2, 5], [6, 1], [3, 3]], foeHand: [[1, 1], [0, 4]], board: [[3, 2]] });
+const hintState = position({ hand: [[2, 5], [6, 1], [3, 3]], foeHand: [[1, 1], [0, 4]], board: [[3, 2]], boneyard: [[2, 2], [5, 5]] });
 const advice = bestMove(hintState, 'w');
 ok(advice && Array.isArray(advice.tile), 'the coach answers with a tile', advice);
 ok(legalMoves(hintState.board, hintState.hands.w).some((m) => m.tile[0] === advice.tile[0] && m.tile[1] === advice.tile[1]), 'and it is a tile that can actually go down', advice);
-ok(advice.points >= 5, 'it takes the five when there is one', advice);
+ok(!('points' in advice), 'the advice carries no fives, because there are none', advice);
 ok(bestMove(position({ hand: [], foeHand: [[1, 1]] }), 'w') === null, 'no tiles, no advice');
 const before = clone(hintState);
 bestMove(hintState, 'w');
 ok(JSON.stringify(before) === JSON.stringify(hintState), 'thinking does not change the game');
+
+// the coach must not walk into the opening rule either
+const openAdvice = bestMove(position({ hand: [[6, 6], [2, 3]], foeHand: [[1, 1]], openingTile: [6, 6] }), 'w');
+ok(openAdvice && openAdvice.tile[0] === 6 && openAdvice.tile[1] === 6, 'the coach opens with the double it has to', openAdvice);
 
 /* --------------------------------------------------------------------- api */
 
@@ -201,32 +260,44 @@ try {
   const waiting = await call('GET', `/api/rooms/${code}`, undefined, owner);
   ok(waiting.data.game === 'domino', 'the room says it is domino', waiting.data.game);
   ok(waiting.data.status === 'waiting', 'it waits for the other side', waiting.data.status);
-  ok(Array.isArray(waiting.data.hand) && waiting.data.hand.length === 14, 'the owner is dealt fourteen', waiting.data.hand && waiting.data.hand.length);
+  ok(Array.isArray(waiting.data.hand) && waiting.data.hand.length === 7, 'the owner is dealt seven', waiting.data.hand && waiting.data.hand.length);
+  ok(waiting.data.boneyard === 14, 'the boneyard count is public: fourteen', waiting.data.boneyard);
+  ok(waiting.data.openingTile === null || waiting.data.openingTile.length === 2, 'the opening tile is on the state', waiting.data.openingTile);
   ok(waiting.data.foeCount === 0, 'nobody else is seated yet', waiting.data.foeCount);
   ok(waiting.data.target === TARGET, 'the room says what the match is to', waiting.data.target);
 
   const joined = await call('POST', `/api/rooms/${code}/join`, {}, friend);
   ok(joined.status === 200 && joined.data.status === 'playing', 'the friend sits down and it starts', joined.data.status);
-  ok(joined.data.hand.length === 14, 'the friend gets fourteen too', joined.data.hand.length);
-  ok(!('hands' in joined.data) && joined.data.foeCount === 14, 'the other hand is a count, not the tiles', joined.data.foeCount);
-  ok(joined.data.foePips === null, 'and the opponent pips stay hidden while the round runs', joined.data.foePips);
-  ok(JSON.stringify(joined.data.hand) !== JSON.stringify(waiting.data.hand), 'each side was dealt a different fourteen');
+  ok(joined.data.hand.length === 7, 'the friend gets seven too', joined.data.hand.length);
+  ok(!('hands' in joined.data) && joined.data.foeCount === 7, 'the other hand is a count, not the tiles', joined.data.foeCount);
+  ok(joined.data.boneyard === 14, 'and the boneyard is still fourteen', joined.data.boneyard);
+  ok(!('boneyardTiles' in joined.data), 'the boneyard tiles themselves stay on the server', Object.keys(joined.data).length);
+  ok(joined.data.foePips === null, 'the opponent pips stay hidden while the round runs', joined.data.foePips);
+  ok(JSON.stringify(joined.data.hand) !== JSON.stringify(waiting.data.hand), 'each side was dealt a different seven');
 
   // who starts, and only that side may move
   const fresh = await call('GET', `/api/rooms/${code}`, undefined, owner);
   const first = fresh.data.turn === 'w' ? owner : friend;
   const second = first === owner ? friend : owner;
   const firstState = first === owner ? fresh.data : (await call('GET', `/api/rooms/${code}`, undefined, friend)).data;
-  const tile = firstState.hand[0];
+  const opening = firstState.legal[0];
+  ok(firstState.legal.length === 1, 'the opening move is the only legal one', firstState.legal);
 
   const secondState = (await call('GET', `/api/rooms/${code}`, undefined, second)).data;
   const early = await call('POST', `/api/rooms/${code}/domino`, { tile: secondState.hand[0], end: 'r' }, second);
   ok(early.status === 409, 'the side that is not on move is refused', early.data);
 
-  const played = await call('POST', `/api/rooms/${code}/domino`, { tile, end: 'r' }, first);
-  ok(played.status === 200, 'a tile goes down over HTTP', played.data && played.data.board);
+  const notDouble = firstState.hand.find((t) => t[0] !== opening.tile[0] || t[1] !== opening.tile[1]);
+  if (notDouble) {
+    const badOpen = await call('POST', `/api/rooms/${code}/domino`, { tile: notDouble, end: 'r' }, first);
+    ok(badOpen.status === 400, 'a tile that is not the opening double is refused', badOpen.data);
+  }
+
+  const played = await call('POST', `/api/rooms/${code}/domino`, { tile: opening.tile, end: opening.end }, first);
+  ok(played.status === 200, 'the double goes down over HTTP', played.data && played.data.board);
   ok(played.data.board.length === 1, 'the board has one tile', played.data.board && played.data.board.length);
   ok(played.data.turn !== firstState.you.color, 'the turn passes', played.data.turn);
+  ok(played.data.scores.w === 0 && played.data.scores.b === 0, 'and nothing was scored on the way', played.data.scores);
 
   const cheat = await call('POST', `/api/rooms/${code}/domino`, { tile: [6, 6], end: 'r' }, second);
   ok(cheat.status === 400, 'a tile that is not in the hand is refused', cheat.data);
@@ -241,6 +312,7 @@ try {
     if (mine.turn === mine.you.color) break;
     const theirs = (await call('GET', `/api/rooms/${code}`, undefined, friend)).data;
     const move = theirs.legal[0];
+    if (!move) break;
     await call('POST', `/api/rooms/${code}/domino`, { tile: move.tile, end: move.end }, friend);
   }
   const onMove = (await call('GET', `/api/rooms/${code}`, undefined, owner)).data;

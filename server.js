@@ -15,6 +15,7 @@ import {
   nextRound as dominoNextRound,
   play as dominoPlay,
   legalMoves as dominoLegal,
+  legalFor as dominoLegalFor,
   endsOf as dominoEnds,
   handPips as dominoPips,
   bestMove as dominoBestMove,
@@ -661,6 +662,8 @@ function dominoState(room, session) {
     turn: game.turn,
     board: game.board.map((t) => ({ a: t.a, b: t.b })),
     ends: dominoEnds(game.board),
+    boneyard: (game.boneyard || []).length,
+    openingTile: game.openingTile ? [...game.openingTile] : null,
     round: game.round,
     scores: { ...game.scores },
     target: DOMINO_TARGET,
@@ -670,7 +673,7 @@ function dominoState(room, session) {
     myPips: seat ? dominoPips(mine) : 0,
     foeCount: (seat === 'w' || seat === 'b') && room.players[foe] ? game.hands[foe].length : 0,
     foePips: shown && seat ? dominoPips(game.hands[foe]) : null,
-    legal: seat ? dominoLegal(game.board, mine) : [],
+    legal: seat ? dominoLegalFor(game, seat) : [],
     players: {
       w: room.players.w
         ? { name: room.players.w.name, nameKey: room.players.w.nameKey || null, online: isOnline(room, 'w') }
