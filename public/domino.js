@@ -268,7 +268,13 @@ function paint() {
   say.textContent = text;
   const status = $('#dStatus');
   if (status) {
-    status.textContent = waiting ? t('dm.waiting') : state.turn === seat ? t('dm.yourTurn') : t('dm.theirTurn', { name: seatName(state, foeSeat) });
+    status.textContent = waiting
+      ? t('dm.waiting')
+      : roundOver
+        ? t(state.roundStatus === 'matchOver' ? 'dm.matchDone' : 'dm.roundDone')
+        : state.turn === seat
+          ? t('dm.yourTurn')
+          : t('dm.theirTurn', { name: seatName(state, foeSeat) });
   }
 
   const next = $('#dNextRound');
