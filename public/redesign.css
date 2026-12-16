@@ -543,3 +543,242 @@ html[lang='ar'] .card-title {
 .game-panel .hint {
   margin: 6px 10px 0;
 }
+
+/* --------------------------------------- seeing the move Eslam suggested */
+
+/* the strip above the board while one of his comments is open */
+.review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--accent-soft);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.review-bar[hidden] {
+  display: none;
+}
+
+.review-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the reason, pinned beside the arrow it belongs to */
+.review-chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--hint);
+  color: #3b2b12;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55);
+}
+
+.review-chip[hidden] {
+  display: none;
+}
+
+[data-theme='dark'] .review-chip {
+  background: rgba(16, 26, 22, 0.94);
+  color: #f4eddd;
+}
+
+#arrows line.review-arrow {
+  opacity: 0.9;
+  stroke-width: 0.1;
+}
+
+#room.zen .review-bar {
+  display: none;
+}
+
+/* the comment list: every line lined up with its move */
+.eslam-list {
+  gap: 2px;
+  max-height: 46vh;
+  min-height: 120px;
+}
+
+.eslam-row {
+  display: grid;
+  grid-template-columns: 4.8em minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.eslam-row:hover {
+  background: var(--panel-2);
+  border-color: var(--panel-line);
+}
+
+.eslam-row.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.eslam-row .eslam-mv {
+  color: var(--accent-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eslam-row .eslam-say {
+  min-width: 0;
+}
+
+.eslam-row:disabled {
+  cursor: default;
+}
+
+/* one height for the three side tabs, so switching does not jump the column */
+@media (min-width: 861px) {
+  .side-tab {
+    display: flex;
+    flex-direction: column;
+    height: 340px;
+    min-height: 0;
+  }
+
+  .side-tab[hidden] {
+    display: none;
+  }
+
+  .side-tab .panel,
+  .side-tab .moves-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .side-tab .chat-log,
+  .side-tab .move-list,
+  .side-tab .eslam-list {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+  }
+
+  .side-tab .moves-head {
+    flex: 0 0 auto;
+  }
+}
+
+/* the panel the moves live in, so the side column reads as cards */
+.side-tab[data-side-panel='moves'] .moves-panel,
+.side-tab[data-side-panel='eslam'] .moves-panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  box-shadow: var(--panel-shadow);
+}
+
+.side-tab .move-list {
+  max-height: 46vh;
+}
+
+/* ------------------------------------------------- the phone top bar */
+
+@media (max-width: 560px) {
+  .topbar {
+    gap: 6px;
+    padding-inline: 2px;
+  }
+
+  .room-chip {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 4px 5px 4px 10px;
+    font-size: 13px;
+  }
+
+  .room-chip .muted {
+    display: none;
+  }
+
+  .room-chip b {
+    font-size: 14px;
+    letter-spacing: 0.12em;
+  }
+
+  .tc-chip {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+
+  .room-chip .ghost {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+
+  .room-chip .sound-btn {
+    padding: 4px 7px;
+  }
+
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .status {
+    font-size: 12.5px;
+  }
+}
+
+.eslam-row.no-move {
+  grid-template-columns: minmax(0, 1fr);
+  cursor: default;
+}
+
+/* the strip above the board wraps instead of cutting the sentence off */
+.review-what {
+  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  .review-bar {
+    font-size: 12px;
+    padding-inline-start: 10px;
+  }
+
+  .review-bar .btn {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    padding: 6px 9px;
+  }
+
+  .review-chip {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+}

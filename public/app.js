@@ -61,6 +61,8 @@ const S = {
   moveSeen: null,
   queenTimer: null,
   hintCooldownUntil: 0,
+  // one of Eslam's comments, being looked at on the board
+  review: null,
   // clocks
   skew: 0,
   clockTimer: null,
@@ -1258,6 +1260,8 @@ function applyState(st) {
     S.hintFor = null;
     S.resignArmed = 0;
   }
+  // a move that lands while someone is looking back brings them to the board
+  if (S.review && (!sameRoom || st.moves.length !== S.review.movesLen)) S.review = null;
   render();
   noteQueen(st);
   tickClocks();
@@ -1527,6 +1531,7 @@ function render() {
   renderTimeChip(r);
   renderPlayers(r);
   renderBoard();
+  renderReviewBar();
   renderMoves(r);
   renderTeacher(r);
   renderChat(r);
@@ -1745,12 +1750,18 @@ function syncPieces(grid, flip, lastMove) {
 function renderBoard() {
   const r = S.room;
   if (!r) return;
-  const chess = new Chess(r.fen);
+  // Looking back at one of Eslam's comments shows the position the comment was
+  // about, not the live one. Everything else on the screen stays as it is.
+  const rv = S.review;
+  const chess = new Chess(rv ? rv.fen : r.fen);
   const grid = chess.board();
   const flip = r.you.color === 'b';
   const myColor = r.you.color;
-  const targets = new Map(S.targets.map((t) => [t.to, t]));
-  const hint = S.hint && S.hintFor === r.fen ? S.hint : null;
+  const targets = new Map((rv ? [] : S.targets).map((t) => [t.to, t]));
+  const hint = !rv && S.hint && S.hintFor === r.fen ? S.hint : null;
+  // the same arrow the coach draws, used for the move Eslam would have played
+  const arrow = hint || (rv && rv.bestFrom && rv.bestTo ? { from: rv.bestFrom, to: rv.bestTo } : null);
+  const lastMove = rv ? rv.last : r.lastMove;
 
   const boardEl = $('#board');
   if (S.gridFlip !== flip || boardEl.children.length !== 64) {
@@ -1772,14 +1783,17 @@ function renderBoard() {
   renderCoords(flip);
 
   const holder = $('#boardHolder');
-  if (holder) holder.classList.toggle('mate', r.status === 'checkmate');
+  if (holder) {
+    holder.classList.toggle('mate', r.status === 'checkmate');
+    holder.classList.toggle('reviewing', !!rv);
+  }
 
   for (const cell of boardEl.children) {
     const name = cell.dataset.sq;
     const file = FILES.indexOf(name[0]);
     const rank = Number(name[1]);
     const sq = grid[8 - rank][file];
-    cell.classList.toggle('last', !!(r.lastMove && (r.lastMove.from === name || r.lastMove.to === name)));
+    cell.classList.toggle('last', !!(lastMove && (lastMove.from === name || lastMove.to === name)));
     cell.classList.toggle('sel', S.selected === name);
     cell.classList.toggle('target', targets.has(name));
     cell.classList.toggle('capture', targets.has(name) && !!sq);
@@ -1791,20 +1805,22 @@ function renderBoard() {
     cell.classList.toggle('mine', !!(sq && sq.color === myColor && r.status === 'playing'));
   }
 
-  syncPieces(grid, flip, r.lastMove);
+  syncPieces(grid, flip, lastMove);
 
   const svg = $('#arrows');
   svg.replaceChildren();
-  if (hint) {
-    const a = center(hint.from, flip);
-    const b = center(hint.to, flip);
+  if (arrow) {
+    const a = center(arrow.from, flip);
+    const b = center(arrow.to, flip);
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('x1', a.x);
     line.setAttribute('y1', a.y);
     line.setAttribute('x2', b.x);
     line.setAttribute('y2', b.y);
+    if (!hint) line.setAttribute('class', 'review-arrow');
     svg.appendChild(line);
   }
+  renderReviewChip(rv, flip);
 
   const tip = $('#coachTip');
   const why = $('#coachWhy');
@@ -2023,30 +2039,159 @@ function renderTeacher(r) {
 /* ---------------------------------------------------- the Eslam side tab */
 
 let lastTeacherKey = null;
+let lastTeacherCount = -1;
 
-/** Every comment he made, beside the move it was about. */
+/** Every comment he made, lined up with the move it was about. */
 function renderEslamList(r, mine) {
   const list = $('#eslamList');
   if (!list) return;
   const said = (r.chat || []).filter((m) => m.teacher);
-  const key = said.length ? `${said.length}:${said[said.length - 1].ts || ''}` : 'none';
+  const shown = S.review ? S.review.ply : '-';
+  const key = `${said.length}:${said.length ? said[said.length - 1].ts || '' : ''}:${shown}`;
   if (key === lastTeacherKey) return;
-  const fresh = lastTeacherKey !== null && said.length > 0;
+  const fresh = lastTeacherCount >= 0 && said.length > lastTeacherCount;
   lastTeacherKey = key;
+  lastTeacherCount = said.length;
   list.replaceChildren();
-  for (const m of said.slice(-14)) {
-    const row = document.createElement('p');
+  for (const m of said.slice(-20)) {
+    const row = document.createElement('button');
+    row.type = 'button';
     row.className = 'eslam-row';
-    const san = document.createElement('b');
-    san.textContent = m.san ? `${m.san} · ` : '';
+    if (typeof m.ply !== 'number') row.classList.add('no-move');
+    const label = document.createElement('b');
+    label.className = 'eslam-mv';
+    const num = typeof m.ply === 'number' ? Math.floor(m.ply / 2) + 1 : null;
+    label.textContent = num ? `${num}. ${m.san || ''}` : m.san || '';
     const body = document.createElement('span');
+    body.className = 'eslam-say';
     body.textContent = teacherText(m, mine);
-    row.append(san, body);
+    row.append(label, body);
+    if (typeof m.ply === 'number') {
+      const on = !!(S.review && S.review.ply === m.ply);
+      row.classList.toggle('active', on);
+      row.title = on ? t('review.close') : t('review.see');
+      row.setAttribute('aria-pressed', on ? 'true' : 'false');
+      row.addEventListener('click', () => {
+        if (S.review && S.review.ply === m.ply) {
+          clearReview();
+          return;
+        }
+        showReview(m);
+      });
+    } else {
+      row.disabled = true;
+    }
     list.append(row);
   }
-  list.scrollTop = list.scrollHeight;
   // a new line is worth seeing: bring the tab forward once, not on every repaint
-  if (fresh) setSideTab('eslam');
+  if (fresh) {
+    list.scrollTop = list.scrollHeight;
+    setSideTab('eslam');
+  }
+}
+
+/* ------------------------------------------- seeing the move he suggested */
+
+/** The board as it stood before move `ply`, replayed from the move list. */
+function fenBeforePly(r, ply) {
+  const game = new Chess();
+  for (let i = 0; i < ply; i++) {
+    const m = r.moves[i];
+    if (!m) return null;
+    try {
+      game.move({ from: m.from, to: m.to, promotion: m.promotion || undefined });
+    } catch {
+      return null;
+    }
+  }
+  return game.fen();
+}
+
+/**
+ * Show the position one of his comments was about, with the move he would have
+ * played drawn on the board by the same arrow the coach uses. The move that was
+ * actually played is highlighted underneath it.
+ */
+function showReview(m) {
+  const r = S.room;
+  if (!r) return;
+  const ply = typeof m.ply === 'number' ? m.ply : null;
+  if (ply === null) return;
+  const fen = fenBeforePly(r, ply);
+  if (!fen) {
+    toast(t('review.noPosition'));
+    return;
+  }
+  S.review = {
+    ply,
+    fen,
+    last: r.moves[ply] || null,
+    n: Math.floor(ply / 2) + 1,
+    san: m.san || (r.moves[ply] ? r.moves[ply].san : ''),
+    best: m.best || null,
+    bestFrom: m.bestFrom || null,
+    bestTo: m.bestTo || null,
+    reason: m.reason || 'general',
+    movesLen: r.moves.length,
+  };
+  S.selected = null;
+  S.targets = [];
+  renderBoard();
+  renderReviewBar();
+  renderEslamList(r, r.you && r.you.name ? r.you.name : '');
+  renderOverlay(r);
+}
+
+/** Back to the live position. */
+function clearReview() {
+  if (!S.review) return;
+  S.review = null;
+  const r = S.room;
+  renderBoard();
+  renderReviewBar();
+  if (r) {
+    renderEslamList(r, r.you && r.you.name ? r.you.name : '');
+    renderOverlay(r);
+  }
+}
+
+/** The strip above the board: which move is being looked at, and the way out. */
+function renderReviewBar() {
+  const bar = $('#reviewBar');
+  if (!bar) return;
+  const rv = S.review;
+  bar.hidden = !rv;
+  if (!rv) return;
+  const what = $('#reviewWhat');
+  if (!what) return;
+  const played = rv.n ? `${rv.n}. ${rv.san}` : rv.san;
+  const head = rv.best ? t('review.wanted', { move: played, best: rv.best }) : t('review.played', { move: played });
+  what.textContent = `${head} · ${t(`review.why.${rv.reason || 'general'}`)}`;
+  what.dir = getLang() === 'ar' ? 'rtl' : 'ltr';
+}
+
+/** A short reason, pinned beside the arrow it belongs to. */
+function renderReviewChip(rv, flip) {
+  const chip = $('#reviewChip');
+  if (!chip) return;
+  if (!rv || !rv.bestFrom || !rv.bestTo) {
+    chip.hidden = true;
+    return;
+  }
+  const a = center(rv.bestFrom, flip);
+  const b = center(rv.bestTo, flip);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // step off the line so the label sits beside the arrow instead of on it
+  const off = 0.5;
+  const x = (a.x + b.x) / 2 - (dy / len) * off;
+  const y = (a.y + b.y) / 2 + (dx / len) * off;
+  chip.textContent = t(`review.why.${rv.reason || 'general'}`);
+  chip.dir = getLang() === 'ar' ? 'rtl' : 'ltr';
+  chip.style.left = `${(x / 8) * 100}%`;
+  chip.style.top = `${(y / 8) * 100}%`;
+  chip.hidden = false;
 }
 
 /** Moves, Eslam and the table talk are three tabs, not three stacked panels. */
@@ -2115,6 +2260,9 @@ function wireRedesign() {
     });
     setSideTab(localStorage.getItem('cb.sideTab') || 'moves');
   }
+
+  const reviewBack = $('#reviewBack');
+  if (reviewBack) reviewBack.addEventListener('click', () => clearReview());
 
   const zenBtn = $('#zenBtn');
   if (zenBtn) {
@@ -2251,7 +2399,12 @@ function reviewBlock(r) {
   const bad = (r.grades.inaccuracy || 0) + (r.grades.mistake || 0);
   const lines = (r.review || []).slice(0, 4).map((m) => {
     const why = t(`teacher.why.${m.reason || 'general'}`);
-    return `<li>${t('review.line', { n: m.n, san: m.san, best: m.best || m.san })}<span class="review-why">${why}</span></li>`;
+    const line = t('review.line', { n: m.n, san: m.san, best: m.best || m.san });
+    const open = typeof m.ply === 'number';
+    const text = open
+      ? `<button type="button" class="review-line" data-ply="${m.ply}">${line}</button>`
+      : `<span class="review-line">${line}</span>`;
+    return `<li class="review-item">${text}<span class="review-why">${why}</span></li>`;
   });
   const rest = (r.review || []).length - lines.length;
   const more = rest > 0 ? `<li class="review-more">${t('review.more', { n: rest })}</li>` : '';
@@ -2265,6 +2418,12 @@ function reviewBlock(r) {
 
 function renderOverlay(r) {
   const el = $('#boardOverlay');
+  // looking back at a comment: the board is the point, so the result card
+  // steps aside until the review is closed
+  if (S.review) {
+    el.hidden = true;
+    return;
+  }
   if (r.status === 'waiting') {
     const tc = r.timeControl && r.timeControl.minutes
       ? t('time.each', { n: r.timeControl.minutes }) +
@@ -2322,6 +2481,14 @@ function renderOverlay(r) {
   el.hidden = false;
   const again = $('#overlayRematch');
   if (again) again.addEventListener('click', () => rematch());
+  // every line he wrote can be opened: it shows the position it was about
+  for (const btn of el.querySelectorAll('.review-line[data-ply]')) {
+    btn.addEventListener('click', () => {
+      const ply = Number(btn.dataset.ply);
+      const said = (r.review || []).find((m) => m.ply === ply);
+      if (said) showReview(said);
+    });
+  }
 }
 
 /* --------------------------------------------------------------- playing */

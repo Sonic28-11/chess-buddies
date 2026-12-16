@@ -1010,7 +1010,15 @@ function scheduleTeacherComment(room, { fenBefore, mv }) {
         humanSign,
         mateAgainst,
       });
-      room.chat.push({ name: 'engineer-teacher', nameKey: 'teacher.name', teacher: true, ...comment });
+      room.chat.push({
+        name: 'engineer-teacher',
+        nameKey: 'teacher.name',
+        teacher: true,
+        // which move in room.moves he is talking about, so the browser can
+        // walk back to that position when someone asks to see it
+        ply: room.moves.length - 1,
+        ...comment,
+      });
       // What he will want to say again at the end: the moves that cost
       // something, and how the game went overall.
       room.grades = room.grades || { good: 0, fine: 0, inaccuracy: 0, mistake: 0 };
@@ -1019,8 +1027,11 @@ function scheduleTeacherComment(room, { fenBefore, mv }) {
         room.review = room.review || [];
         room.review.push({
           n: Math.ceil(room.moves.length / 2),
+          ply: room.moves.length - 1,
           san: comment.san,
           best: comment.best,
+          bestFrom: comment.bestFrom,
+          bestTo: comment.bestTo,
           grade: comment.grade,
           reason: comment.reason,
         });
