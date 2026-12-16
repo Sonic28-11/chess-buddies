@@ -30,6 +30,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="نادي الشطرنج" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/redesign.css" />
     <link rel="stylesheet" href="/duo.css" />
     <link rel="stylesheet" href="/analysis.css" />
     <link rel="stylesheet" href="/domino.css" />
@@ -65,6 +66,24 @@
         <div class="tab-body">
           <!-- ---------------------------------------------------------- play -->
           <section class="tab-panel" data-panel="play">
+            <div class="start-cards" id="startCards">
+              <button class="start-card accent" type="button" id="startNow">
+                <span class="start-ico"><img src="/pieces/merida/wP.svg" alt="" /></span>
+                <b data-i18n="start.now">Play now</b>
+                <small data-i18n="start.nowSub">someone at your level, right away</small>
+              </button>
+              <button class="start-card" type="button" id="startFriend">
+                <span class="start-ico"><img src="/pieces/merida/wN.svg" alt="" /></span>
+                <b data-i18n="start.friend">Play with a friend</b>
+                <small data-i18n="start.friendSub">open a room and send the code</small>
+              </button>
+              <button class="start-card" type="button" id="startEslam">
+                <span class="start-ico"><img class="face" src="/teacher-avatar.png" alt="" /></span>
+                <b data-i18n="start.eslam">Play with Eslam</b>
+                <small data-i18n="start.eslamSub">he sits with you and talks</small>
+              </button>
+            </div>
+
             <div class="card">
               <div id="authBox">
                 <label class="field">
@@ -258,6 +277,7 @@
             <button id="leaveBtn" class="ghost" title="back to the home screen" data-i18n="room.leave" data-i18n-title="room.leaveTitle">leave</button>
           </div>
           <div class="topbar-right">
+            <button id="zenBtn" class="ghost zen-btn" type="button" aria-pressed="false" data-i18n="zen.on" data-i18n-title="zen.title">zen</button>
             <div class="theme-dots" id="themeDots" role="group" aria-label="Table style" data-i18n-aria="look.label">
               <button type="button" class="theme-dot" data-theme="white" title="white room" aria-label="white room" data-i18n-title="theme.whiteTitle" data-i18n-aria="theme.whiteTitle"><i class="sw sw-marble"></i></button>
               <button type="button" class="theme-dot" data-theme="dark" title="dark room" aria-label="dark room" data-i18n-title="theme.darkTitle" data-i18n-aria="theme.darkTitle"><i class="sw sw-club"></i></button>
@@ -268,14 +288,6 @@
 
         <div class="layout">
           <div class="board-col">
-            <div id="teacherStrip" class="teacher-strip" hidden>
-              <img class="teacher-face" id="teacherFace" alt="" />
-              <div class="teacher-say">
-                <span class="teacher-name" data-i18n="teacher.name">إسلام</span>
-                <span class="teacher-line" id="teacherLine" dir="auto"></span>
-              </div>
-            </div>
-
             <div class="player-card" id="topPlayer">
               <span class="dot"></span>
               <span class="pname">—</span>
@@ -308,24 +320,48 @@
           </div>
 
           <aside class="side">
-            <div class="moves-panel">
-              <div class="moves-head" data-i18n="moves.title">moves</div>
-              <div id="moveList" class="move-list"></div>
+            <div class="side-tabs" id="sideTabs" role="tablist">
+              <button class="side-tab-btn active" type="button" data-side="moves" role="tab" data-i18n="side.moves">moves</button>
+              <button class="side-tab-btn" type="button" data-side="eslam" role="tab" data-i18n="side.eslam">Eslam</button>
+              <button class="side-tab-btn" type="button" data-side="chat" role="tab" data-i18n="side.chat">chat</button>
             </div>
 
-            <div class="panel chat-panel">
-              <div class="panel-head" data-i18n="chat.title">table talk</div>
-              <div id="chatLog" class="chat-log"></div>
-              <div class="quick-row" id="quickRow">
-                <button type="button" class="quick" data-quick="quick.gg" data-i18n="quick.gg">good game</button>
-                <button type="button" class="quick" data-quick="quick.nice" data-i18n="quick.nice">nice move</button>
-                <button type="button" class="quick" data-quick="quick.oops" data-i18n="quick.oops">oops</button>
-                <button type="button" class="quick" data-quick="quick.again" data-i18n="quick.again">one more?</button>
+            <div class="side-tab" data-side-panel="moves">
+              <div class="moves-panel">
+                <div class="moves-head" data-i18n="moves.title">moves</div>
+                <div id="moveList" class="move-list"></div>
               </div>
-              <form id="chatForm" class="chat-form" autocomplete="off">
-                <input id="chatInput" maxlength="300" placeholder="say something…" data-i18n-ph="chat.ph" />
-                <button class="btn tiny" type="submit" data-i18n="chat.send">send</button>
-              </form>
+            </div>
+
+            <div class="side-tab" data-side-panel="eslam" hidden>
+              <div id="teacherStrip" class="teacher-strip side-teacher" hidden>
+                <img class="teacher-face" id="teacherFace" alt="" />
+                <div class="teacher-say">
+                  <span class="teacher-name" data-i18n="teacher.name">إسلام</span>
+                  <span class="teacher-line" id="teacherLine" dir="auto"></span>
+                </div>
+              </div>
+              <div class="moves-panel">
+                <div class="moves-head" data-i18n="eslam.byMove">move by move</div>
+                <div id="eslamList" class="move-list eslam-list"></div>
+              </div>
+            </div>
+
+            <div class="side-tab" data-side-panel="chat" hidden>
+              <div class="panel chat-panel">
+                <div class="panel-head" data-i18n="chat.title">table talk</div>
+                <div id="chatLog" class="chat-log"></div>
+                <div class="quick-row" id="quickRow">
+                  <button type="button" class="quick" data-quick="quick.gg" data-i18n="quick.gg">good game</button>
+                  <button type="button" class="quick" data-quick="quick.nice" data-i18n="quick.nice">nice move</button>
+                  <button type="button" class="quick" data-quick="quick.oops" data-i18n="quick.oops">oops</button>
+                  <button type="button" class="quick" data-quick="quick.again" data-i18n="quick.again">one more?</button>
+                </div>
+                <form id="chatForm" class="chat-form" autocomplete="off">
+                  <input id="chatInput" maxlength="300" placeholder="say something…" data-i18n-ph="chat.ph" />
+                  <button class="btn tiny" type="submit" data-i18n="chat.send">send</button>
+                </form>
+              </div>
             </div>
 
             <div class="actions">

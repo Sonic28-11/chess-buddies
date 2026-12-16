@@ -184,6 +184,7 @@ async function boot() {
   wireSound();
   paintSound();
   paintBrand();
+  wireRedesign();
   $('#nameInput').value = S.name;
   $('#nameInput').addEventListener('input', () => {
     S.name = $('#nameInput').value;
@@ -2016,6 +2017,110 @@ function renderTeacher(r) {
   const line = $('#teacherLine');
   const mine = r.you && r.you.name ? r.you.name : '';
   if (line) line.textContent = said ? teacherText(said, mine) : t('teacher.hello');
+  renderEslamList(r, mine);
+}
+
+/* ---------------------------------------------------- the Eslam side tab */
+
+let lastTeacherKey = null;
+
+/** Every comment he made, beside the move it was about. */
+function renderEslamList(r, mine) {
+  const list = $('#eslamList');
+  if (!list) return;
+  const said = (r.chat || []).filter((m) => m.teacher);
+  const key = said.length ? `${said.length}:${said[said.length - 1].ts || ''}` : 'none';
+  if (key === lastTeacherKey) return;
+  const fresh = lastTeacherKey !== null && said.length > 0;
+  lastTeacherKey = key;
+  list.replaceChildren();
+  for (const m of said.slice(-14)) {
+    const row = document.createElement('p');
+    row.className = 'eslam-row';
+    const san = document.createElement('b');
+    san.textContent = m.san ? `${m.san} · ` : '';
+    const body = document.createElement('span');
+    body.textContent = teacherText(m, mine);
+    row.append(san, body);
+    list.append(row);
+  }
+  list.scrollTop = list.scrollHeight;
+  // a new line is worth seeing: bring the tab forward once, not on every repaint
+  if (fresh) setSideTab('eslam');
+}
+
+/** Moves, Eslam and the table talk are three tabs, not three stacked panels. */
+function setSideTab(name) {
+  const tabs = document.querySelectorAll('#sideTabs [data-side]');
+  if (!tabs.length) return;
+  for (const btn of tabs) {
+    const on = btn.dataset.side === name;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  for (const panel of document.querySelectorAll('#room [data-side-panel]')) {
+    panel.hidden = panel.dataset.sidePanel !== name;
+  }
+  localStorage.setItem('cb.sideTab', name);
+}
+
+/** Zen hides everything that is not the board, the two players and the clocks. */
+function setZen(on) {
+  const room = $('#room');
+  if (!room) return;
+  room.classList.toggle('zen', !!on);
+  localStorage.setItem('cb.zen', on ? '1' : '0');
+  const btn = $('#zenBtn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? t('zen.off') : t('zen.on');
+  }
+}
+
+/** The three cards on the start screen, the side tabs and the Zen switch. */
+function wireRedesign() {
+  const startNow = $('#startNow');
+  if (startNow) {
+    startNow.addEventListener('click', () => {
+      const randomBtn = $('#randomBtn');
+      if (randomBtn) randomBtn.click();
+      else $('#createBtn').click();
+    });
+  }
+  const startFriend = $('#startFriend');
+  if (startFriend) {
+    startFriend.addEventListener('click', () => {
+      const card = $('#createBtn');
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('pulse');
+      setTimeout(() => card.classList.remove('pulse'), 1200);
+    });
+  }
+  const startEslam = $('#startEslam');
+  if (startEslam) {
+    startEslam.addEventListener('click', () => {
+      const tab = document.querySelector('#homeTabs .tab[data-tab="eslam"]');
+      if (tab) tab.click();
+      const btn = $('#teacherBtn');
+      if (btn) setTimeout(() => btn.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    });
+  }
+
+  const sideTabs = $('#sideTabs');
+  if (sideTabs) {
+    sideTabs.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-side]');
+      if (btn) setSideTab(btn.dataset.side);
+    });
+    setSideTab(localStorage.getItem('cb.sideTab') || 'moves');
+  }
+
+  const zenBtn = $('#zenBtn');
+  if (zenBtn) {
+    zenBtn.addEventListener('click', () => setZen(!$('#room').classList.contains('zen')));
+    setZen(localStorage.getItem('cb.zen') === '1');
+  }
 }
 
 function renderChat(r) {

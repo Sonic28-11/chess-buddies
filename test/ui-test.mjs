@@ -224,6 +224,8 @@ try {
   ok(!noHelp.some((w) => (cheerA.text + cheerB).toLowerCase().includes(w.toLowerCase())), 'neither line mentions help');
 
   // a chat message must not reroll the line
+  await B.evaluate(() => document.querySelector('#sideTabs [data-side="chat"]').click());
+  await sleep(250);
   await B.type('#chatInput', 'gg');
   await B.click('#chatForm button');
   await sleep(700);
