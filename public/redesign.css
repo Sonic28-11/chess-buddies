@@ -782,3 +782,27 @@ html[lang='ar'] .card-title {
     padding: 2px 7px;
   }
 }
+
+/* a long name on a phone must not push the clock onto its own line */
+@media (max-width: 560px) {
+  .player-card {
+    gap: 6px;
+  }
+
+  .player-card .pname {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .player-card .ptag,
+  .player-card .padv {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .player-card .pclock {
+    margin-inline-start: auto;
+  }
+}
