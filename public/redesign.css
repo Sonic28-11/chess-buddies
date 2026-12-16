@@ -522,3 +522,24 @@ html[lang='ar'] .card-title {
 .side-teacher {
   margin: 0 0 10px;
 }
+
+/* the actions of the game, grouped so the side column has a shape */
+.game-panel {
+  padding-bottom: 10px;
+}
+
+.game-panel .actions {
+  padding: 10px 10px 0;
+}
+
+.game-panel .actions.gentle {
+  padding-top: 6px;
+}
+
+.game-panel .actions .btn {
+  width: 100%;
+}
+
+.game-panel .hint {
+  margin: 6px 10px 0;
+}
