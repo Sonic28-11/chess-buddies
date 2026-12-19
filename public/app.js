@@ -1,5 +1,6 @@
 import { Chess } from '/vendor/chess.js';
 import { LINES, pickLine, pickQueenLine, pickGogoHello } from '/lines.js';
+import { gogoLine } from '/gogo-lines.js';
 import { t, errText, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
 import { explainMove } from '/teach.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
@@ -58,6 +59,10 @@ const S = {
   keepAlive: null,
   cheerKey: null,
   cheer: null,
+  // the last line of hers that has already been put over the board
+  vipSeen: null,
+  vipTimer: null,
+  vipPartyTimer: null,
   moveSeen: null,
   queenTimer: null,
   hintCooldownUntil: 0,
@@ -1562,6 +1567,7 @@ function render() {
   renderButtons(r);
   renderGentle(r);
   renderOverlay(r);
+  renderVip(r);
 }
 
 /** A player's name the way the interface shows it. */
@@ -2009,12 +2015,9 @@ function threatClause(th, seed) {
 
 function teacherText(m, who) {
   if (!m || !m.kind) return '';
-  // The one account that gets her own lines. The seed came from the server,
-  // so both players read the same sentence.
-  if (m.kind === 'gogo') {
-    const tone = m.tone === 'win' ? 'Win' : m.tone === 'loss' ? 'Loss' : 'Draw';
-    return pickLine(`gogo${tone}`, getLang(), m.seed || 0);
-  }
+  // The one account that gets her own lines. The case and the seed came from
+  // the server, so both players read the same sentence.
+  if (m.kind === 'gogo') return gogoLine(m.tone, getLang(), m.seed || 0).full;
   if (m.kind === 'hello') return t('teacher.hello');
   if (m.kind === 'sitting') return t('eslam.hello', { level: t(`bot.${m.level || 'medium'}`) });
   const seed = `${m.san}:${m.ts || 0}:${m.facts ? m.facts.to : ''}`;
@@ -2399,11 +2402,6 @@ function cheerKind(r) {
   const res = r.result || {};
   const mine = r.you.color;
   if (mine !== 'w' && mine !== 'b') return 'spectator';
-  // Her table is warmer: her own lines, win, loss or draw.
-  if (r.you.vip) {
-    if (!res.winner) return 'gogoDraw';
-    return res.winner === mine ? 'gogoWin' : 'gogoLoss';
-  }
   const iWon = res.winner && res.winner === mine;
   const owner = !!r.you.coach;
   if (!res.winner) return owner ? 'ownerDraw' : 'friendDraw';
@@ -2418,14 +2416,22 @@ function cheerKind(r) {
 }
 
 function cheerFor(r) {
+  // Her line is the one Eslam already said in the chat, so the result card and
+  // the chat do not tell her two different things at once.
+  const hers = r.you && r.you.vip ? gogoSaid(r) : null;
+  if (hers) {
+    const key = `gogo:${hers.seed}:${hers.tone}:${getLang()}`;
+    if (S.cheerKey !== key) {
+      S.cheerKey = key;
+      S.cheer = gogoLine(hers.tone, getLang(), hers.seed || 0).card;
+    }
+    return S.cheer;
+  }
   const kind = cheerKind(r);
   const key = `${r.code}:${r.moves.length}:${r.status}:${kind}:${getLang()}`;
   if (S.cheerKey !== key) {
     S.cheerKey = key;
-    // Her line is the one Eslam already said in the chat, so the result card
-    // and the chat do not tell her two different things at once.
-    const said = kind.startsWith('gogo') ? [...(r.chat || [])].reverse().find((m) => m.kind === 'gogo') : null;
-    S.cheer = pickLine(kind, getLang(), said ? said.seed : null);
+    S.cheer = pickLine(kind, getLang());
   }
   return S.cheer;
 }
@@ -2526,6 +2532,140 @@ function renderOverlay(r) {
       const said = (r.review || []).find((m) => m.ply === ply);
       if (said) showReview(said);
     });
+  }
+}
+
+/* ------------------------------------------------------------ her table */
+
+/** The last thing Eslam said to her, if there is one. */
+function gogoSaid(r) {
+  if (!r || !r.chat) return null;
+  for (let i = r.chat.length - 1; i >= 0; i--) {
+    if (r.chat[i] && r.chat[i].kind === 'gogo') return r.chat[i];
+  }
+  return null;
+}
+
+/**
+ * Her game just ended: his line goes over the board for a few seconds, and a
+ * win gets a party with it. The chat keeps the whole thing either way.
+ */
+function renderVip(r) {
+  const banner = $('#vipBanner');
+  const party = $('#vipParty');
+  if (!banner || !party) return;
+  const on = !!(r.you && r.you.vip);
+  if (!on) {
+    hideVip();
+    return;
+  }
+  const said = gogoSaid(r);
+  const ended = r.status !== 'playing' && r.status !== 'waiting';
+  if (!said || !ended) {
+    // a new game has started: the last word belongs to the game before it
+    hideVip();
+    return;
+  }
+  const key = `${said.seed}:${said.tone}`;
+  if (S.vipSeen === key) return;
+  S.vipSeen = key;
+  showVipBanner(said);
+  if (said.tone === 'win' || said.tone === 'winResign') showVipParty();
+}
+
+function showVipBanner(said) {
+  const el = $('#vipBanner');
+  if (!el) return;
+  const line = gogoLine(said.tone, getLang(), said.seed || 0).short;
+  el.setAttribute('dir', getLang() === 'ar' ? 'rtl' : 'ltr');
+  el.innerHTML = '';
+  const face = document.createElement('img');
+  face.className = 'vip-banner-face';
+  face.setAttribute('src', TEACHER_AVATAR);
+  face.setAttribute('alt', '');
+  const body = document.createElement('div');
+  body.className = 'vip-banner-body';
+  const who = document.createElement('span');
+  who.className = 'vip-banner-who';
+  who.textContent = t('teacher.name');
+  const text = document.createElement('p');
+  text.textContent = line;
+  body.appendChild(who);
+  body.appendChild(text);
+  el.appendChild(face);
+  el.appendChild(body);
+  el.hidden = false;
+  el.classList.remove('out');
+  void el.offsetWidth; // restart the entrance on a second game
+  el.classList.add('in');
+  clearTimeout(S.vipTimer);
+  S.vipTimer = setTimeout(() => {
+    el.classList.add('out');
+    S.vipTimer = setTimeout(() => {
+      el.hidden = true;
+      el.classList.remove('in', 'out');
+    }, 600);
+  }, 5600);
+}
+
+/** Balloons, hearts and confetti over the board, for a win only. */
+function showVipParty() {
+  const el = $('#vipParty');
+  if (!el) return;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) return;
+  clearTimeout(S.vipPartyTimer);
+  el.replaceChildren();
+  el.hidden = false;
+  const add = (cls, count, make) => {
+    for (let i = 0; i < count; i++) {
+      const piece = document.createElement('i');
+      piece.className = cls;
+      make(piece, i);
+      el.appendChild(piece);
+    }
+  };
+  // Balloons rise from the bottom edge, each on its own clock.
+  add('vip-balloon', 8, (piece, i) => {
+    piece.style.left = `${6 + i * 12 + Math.random() * 5}%`;
+    piece.style.animationDelay = `${(Math.random() * 0.9).toFixed(2)}s`;
+    piece.style.animationDuration = `${(2.9 + Math.random() * 1.3).toFixed(2)}s`;
+    piece.style.setProperty('--tilt', `${(Math.random() * 16 - 8).toFixed(1)}deg`);
+    piece.dataset.color = String(i % 4);
+  });
+  // Hearts drift up a little slower, and a little higher.
+  add('vip-heart', 10, (piece, i) => {
+    piece.style.left = `${4 + i * 9.6 + Math.random() * 4}%`;
+    piece.style.animationDelay = `${(Math.random() * 1.6).toFixed(2)}s`;
+    piece.style.animationDuration = `${(3.4 + Math.random() * 1.6).toFixed(2)}s`;
+    piece.dataset.color = String(i % 3);
+  });
+  // Confetti falls, spins and goes.
+  add('vip-confetti', 18, (piece, i) => {
+    piece.style.left = `${Math.random() * 96}%`;
+    piece.style.animationDelay = `${(Math.random() * 1.4).toFixed(2)}s`;
+    piece.style.animationDuration = `${(1.9 + Math.random() * 1.4).toFixed(2)}s`;
+    piece.style.setProperty('--spin', `${Math.round(Math.random() * 720 - 360)}deg`);
+    piece.dataset.color = String(i % 5);
+  });
+  S.vipPartyTimer = setTimeout(() => {
+    el.hidden = true;
+    el.replaceChildren();
+  }, 6200);
+}
+
+function hideVip() {
+  const banner = $('#vipBanner');
+  const party = $('#vipParty');
+  clearTimeout(S.vipTimer);
+  clearTimeout(S.vipPartyTimer);
+  if (banner && !banner.hidden) {
+    banner.hidden = true;
+    banner.classList.remove('in', 'out');
+  }
+  if (party && !party.hidden) {
+    party.hidden = true;
+    party.replaceChildren();
   }
 }
 

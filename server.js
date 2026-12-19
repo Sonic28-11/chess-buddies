@@ -23,6 +23,7 @@ import {
 import { chooseMove as dominoBotChoose, BOT_LEVELS as DOMINO_BOT_LEVELS } from './lib/domino-bot.js';
 import { factsFor } from './public/coach.js';
 import { createStore } from './lib/store.js';
+import { isVipName, toneFor } from './lib/gogo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -67,11 +68,8 @@ fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
 // Eslam says to her after a game are keyed to the account name here on the
 // server, so they follow her from a phone to a laptop and no browser can
 // switch them on. The owner's own coach is a separate thing and is not
-// touched by any of this.
-const VIP_KEYS = new Set(['gogo']);
-function isVipName(name) {
-  return !!name && VIP_KEYS.has(accountKey(name));
-}
+// touched by any of this. Who she is, and how a game of hers is classified,
+// live in lib/gogo.js.
 
 /* ------------------------------------------------------------------- store */
 
@@ -239,25 +237,24 @@ function recordResult(room) {
   }
   saveSoon();
   archiveGame(room, sides, res);
-  vipEndLine(room, sides, res);
+  vipEndLine(room, sides);
 }
 
-// Her game just ended. Eslam says one thing in the room's chat: warm if she
-// won, kind and funny if she lost, easy if it was a draw. The seed is stored
-// with the message so both players read the same line, and the next game
-// reads a different one.
-function vipEndLine(room, sides, res) {
+// Her game just ended. Eslam says one thing in the room's chat: a win, a win by
+// resignation, a loss, her own resignation, a draw, or a good game she did not
+// win. The case and a seed travel with the message, so both players read the
+// same line and the next game reads a different one.
+function vipEndLine(room, sides) {
   if (room.game === 'domino') return;
   const hers = sides.find((s) => s.player && !s.player.bot && isVipName(s.player.name));
   if (!hers) return;
-  const tone = !res.winner ? 'draw' : res.winner === hers.color ? 'win' : 'loss';
   room.chat.push({
     name: 'engineer-teacher',
     nameKey: 'teacher.name',
     teacher: true,
     kind: 'gogo',
-    tone,
-    seed: room.moves.length * 7 + Math.floor(Date.now() / 60000),
+    tone: toneFor(room, hers.color),
+    seed: crypto.randomInt(0, 2147483646),
     ts: Date.now(),
   });
   if (room.chat.length > 200) room.chat = room.chat.slice(-200);
