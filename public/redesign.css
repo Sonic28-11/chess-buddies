@@ -806,3 +806,162 @@ html[lang='ar'] .card-title {
     margin-inline-start: auto;
   }
 }
+
+/* ------------------------------------------------------------- Gogo's table */
+
+/* One account gets a warmer welcome: her name, three hearts that drift up and
+   one line from Eslam. Everything here hangs off #vipWelcome, which only
+   appears when the server says the signed-in account is hers. */
+
+.vip-welcome {
+  position: relative;
+  overflow: hidden;
+  margin: 4px 0 14px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(216, 180, 102, 0.22), transparent 60%),
+    radial-gradient(120% 90% at 100% 100%, rgba(224, 122, 138, 0.16), transparent 60%),
+    var(--card, #fff);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  animation: vip-in var(--dur) var(--ease) both;
+}
+
+.vip-welcome[hidden] {
+  display: none;
+}
+
+@keyframes vip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.vip-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vip-hearts i {
+  position: absolute;
+  bottom: -12px;
+  font-style: normal;
+  font-size: 15px;
+  opacity: 0;
+  animation: vip-heart 7s var(--ease) infinite;
+}
+
+.vip-hearts i:nth-child(1) {
+  left: 12%;
+  animation-delay: 0s;
+}
+
+.vip-hearts i:nth-child(2) {
+  left: 94%;
+  font-size: 12px;
+  animation-delay: 2.4s;
+}
+
+.vip-hearts i:nth-child(3) {
+  left: 88%;
+  font-size: 13px;
+  animation-delay: 4.6s;
+}
+
+@keyframes vip-heart {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.9);
+  }
+  15% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-92px) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip-hearts i {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+.vip-hey {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.vip-hey b {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.vip-sub {
+  color: var(--ink-soft, #6b7280);
+  font-size: 13px;
+}
+
+.vip-crown {
+  font-size: 16px;
+}
+
+.vip-coach {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.vip-face {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  object-fit: cover;
+  background: var(--accent-soft);
+}
+
+.vip-who {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.vip-said p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink, #1f2937);
+}
+
+/* the result card, when it is her game */
+.overlay-inner.is-vip .cheer {
+  font-size: 15px;
+}
+
+.overlay-inner.is-vip .big::after {
+  content: ' 💛';
+  font-size: 0.7em;
+}

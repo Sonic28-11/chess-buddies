@@ -63,6 +63,16 @@ config.ownerName = OWNER_NAME;
 if (!config.ownerKey) config.ownerKey = makeOwnerKey();
 fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
 
+// One account sits at a warmer table: Gogo. Her welcome, her hearts and what
+// Eslam says to her after a game are keyed to the account name here on the
+// server, so they follow her from a phone to a laptop and no browser can
+// switch them on. The owner's own coach is a separate thing and is not
+// touched by any of this.
+const VIP_KEYS = new Set(['gogo']);
+function isVipName(name) {
+  return !!name && VIP_KEYS.has(accountKey(name));
+}
+
 /* ------------------------------------------------------------------- store */
 
 const sessions = new Map(); // token -> {id, account, name, keyOverride, createdAt}
@@ -229,6 +239,29 @@ function recordResult(room) {
   }
   saveSoon();
   archiveGame(room, sides, res);
+  vipEndLine(room, sides, res);
+}
+
+// Her game just ended. Eslam says one thing in the room's chat: warm if she
+// won, kind and funny if she lost, easy if it was a draw. The seed is stored
+// with the message so both players read the same line, and the next game
+// reads a different one.
+function vipEndLine(room, sides, res) {
+  if (room.game === 'domino') return;
+  const hers = sides.find((s) => s.player && !s.player.bot && isVipName(s.player.name));
+  if (!hers) return;
+  const tone = !res.winner ? 'draw' : res.winner === hers.color ? 'win' : 'loss';
+  room.chat.push({
+    name: 'engineer-teacher',
+    nameKey: 'teacher.name',
+    teacher: true,
+    kind: 'gogo',
+    tone,
+    seed: room.moves.length * 7 + Math.floor(Date.now() / 60000),
+    ts: Date.now(),
+  });
+  if (room.chat.length > 200) room.chat = room.chat.slice(-200);
+  broadcast(room);
 }
 
 // Every finished game is kept on each human account, so it can be opened again
@@ -687,8 +720,14 @@ function dominoState(room, session) {
     rematch: room.rematch,
     serverNow: Date.now(),
     you: session
-      ? { name: session.name, color: seat || 'spectator', coach: coachFor(session), coachMode: coachKind(session) || false }
-      : { name: null, color: 'spectator', coach: false, coachMode: false },
+      ? {
+          name: session.name,
+          color: seat || 'spectator',
+          coach: coachFor(session),
+          coachMode: coachKind(session) || false,
+          vip: isVipName(session.name),
+        }
+      : { name: null, color: 'spectator', coach: false, coachMode: false, vip: false },
   };
 }
 
@@ -736,8 +775,14 @@ function roomState(room, session) {
     rematch: room.rematch,
     chat: room.chat.slice(-60),
     you: session
-      ? { name: session.name, color: seat || 'spectator', coach: coachFor(session), coachMode: coachKind(session) || false }
-      : { name: null, color: 'spectator', coach: false, coachMode: false },
+      ? {
+          name: session.name,
+          color: seat || 'spectator',
+          coach: coachFor(session),
+          coachMode: coachKind(session) || false,
+          vip: isVipName(session.name),
+        }
+      : { name: null, color: 'spectator', coach: false, coachMode: false, vip: false },
   };
 }
 
@@ -1374,7 +1419,12 @@ async function handleApi(req, res, url) {
     sessions.set(token, session);
     saveSoon();
     res.setHeader('set-cookie', sessionCookie(token, req));
-    return json(res, 200, { name: account.name, coach: coachFor(session), isOwner: !!account.isOwner });
+    return json(res, 200, {
+      name: account.name,
+      coach: coachFor(session),
+      isOwner: !!account.isOwner,
+      vip: isVipName(account.name),
+    });
   }
 
   // His own finished games, for the analysis tab. Public data, so it works
@@ -1509,7 +1559,13 @@ async function handleApi(req, res, url) {
 
   if (req.method === 'GET' && url.pathname === '/api/me') {
     const account = accounts.get(session.account);
-    return json(res, 200, { name: session.name, coach: coachFor(session), coachMode: coachKind(session) || false, isOwner: !!(account && account.isOwner) });
+    return json(res, 200, {
+      name: session.name,
+      coach: coachFor(session),
+      coachMode: coachKind(session) || false,
+      isOwner: !!(account && account.isOwner),
+      vip: isVipName(session.name),
+    });
   }
 
   // ---- friends and challenges -------------------------------------------

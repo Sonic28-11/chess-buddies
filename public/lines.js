@@ -74,6 +74,32 @@ export const LINES = {
     'نقطة لكل واحد، والريماتش هو الحكم.',
   ],
 
+  // Gogo wins
+  gogoWin: [
+    'كده يا جوجو! 💛 ماتش نظيف ومحسوم. مبروك يا بطلة.',
+    'شطور أوي يا جوجو 👏 اللعبة كانت في إيدك من أول حركة لآخرها.',
+    'مبروك يا جوجو 🎉 الخصم كان بيلعب، وانت اللي كنت بتلعبي شطرنج.',
+    'ده مستوى يا جوجو 💪 مش حظ، ده تفكير سليم وتركيز.',
+    'كسبانة يا جوجو 🌟 والله تستاهلي، إيدي على قلبي.',
+  ],
+
+  // Gogo loses: kind, funny, and never a joke at her expense
+  gogoLoss: [
+    'خسارة النهاردة يا جوجو، بس الروح الرياضية هي الكسبانة الحقيقية 💛 بلاش عياط بقى، في ماتش تاني مستنيكي.',
+    'متزعليش يا جوجو 🌷 كلنا بنخسر، واللي بيكمل هو اللي بيكسب في الآخر.',
+    'الخصم كان موفق المرة دي يا جوجو، ومفيش داعي لصياح 😄 إحنا عارفين إنك أحسن من كده.',
+    'بلاش حزن يا جوجو 💛 دي تمرينة غالية، والريماتش هو الحكم.',
+    'هزيمة صغيرة على الطريق يا جوجو، والضحكة أهم من النتيجة 😄 يلا نعيد.',
+  ],
+
+  // Gogo draws
+  gogoDraw: [
+    'تعادل يا جوجو 🤝 مفيش حد غلب حد، والاتنين محترمين.',
+    'نقطة لكل واحدة يا جوجو، والضحكة للاتنين 💛 ماتش محترم بجد.',
+    'تعادل يا جوجو! مفيش عياط ولا صياح، كله راضي 😄 الريماتش بقى.',
+    'محدش كسب النهاردة يا جوجو، بس انتوا الاتنين كسبتوا احترام الطاولة 🤝',
+  ],
+
   // somebody watching
   spectator: [
     'الماتش خلص. اللي جاي أحلى.',
@@ -132,6 +158,26 @@ export const LINES_EN = {
     'Nobody won, so a rematch decides it.',
     'Level game. The story is not finished.',
   ],
+  gogoWin: [
+    'That is how it is done, Gogo! 💛 Clean and decided. Well played.',
+    'So good, Gogo 👏 That game was in your hands from the first move.',
+    'Nice one, Gogo 🎉 They were playing, you were playing chess.',
+    'That is level, Gogo 💪 Not luck, just clear thinking.',
+    'You won that, Gogo 🌟 You earned every bit of it.',
+  ],
+  gogoLoss: [
+    'You lost this one, Gogo, but the good spirit is the real win 💛 No crying now, there is another game waiting.',
+    'Do not be sad, Gogo 🌷 Everybody loses one. The one who keeps going gets there.',
+    'They had the better day, Gogo, and there is no need for tears 😄 We know you are better than that.',
+    'No gloom, Gogo 💛 That was a lesson worth having. The rematch decides it.',
+    'A small loss on the way, Gogo, and the laugh matters more than the score 😄 Run it back.',
+  ],
+  gogoDraw: [
+    'A draw, Gogo 🤝 Nobody beat anybody, and both of you behaved.',
+    'A point each and a laugh for both, Gogo 💛 That was a decent game.',
+    'A draw, Gogo! No tears and no shouting, everybody is happy 😄 Rematch?',
+    'Nobody won today, Gogo, but you both won the table\'s respect 🤝',
+  ],
   spectator: [
     'That is the game. The next one should be good.',
     'Respectable match. Rematch is waiting.',
@@ -152,10 +198,35 @@ export const QUEEN_LINES_EN = [
   (taker, loser) => `The whole table is laughing: ${loser} lost the queen, ${taker} takes the medals.`,
 ];
 
-export function pickLine(kind, lang = 'ar') {
+export function pickLine(kind, lang = 'ar', seed = null) {
   const book = String(lang).startsWith('en') ? LINES_EN : LINES;
   const pool = book[kind] || book.spectator;
+  // A seed means both players read the same line: the server picks the seed,
+  // not the browser.
+  if (typeof seed === 'number' && Number.isFinite(seed)) return pool[Math.abs(Math.trunc(seed)) % pool.length];
   return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// The welcome she gets when she walks in: warm, short, and hers.
+export const GOGO_HELLO = [
+  'أهلاً يا جوجو 💛 النادي كله كان مستني يجي دورك.',
+  'جوجو! 💛 نوّرتي البورد، اقعدي وخلينا نشوف ألعابك.',
+  'أهلاً وسهلاً يا جوجو 👑 المكان أحلى بيكي.',
+  'جوجو بتيجي؟ يبقى الماتش النهاردة ليه طعم تاني 💛',
+  'نوّرتي يا جوجو 🌸 يلا بينا نشوف أول حركة.',
+];
+
+export const GOGO_HELLO_EN = [
+  'Welcome, Gogo 💛 The table was waiting for you.',
+  'Gogo! 💛 The board is brighter now. Sit down and show us a game.',
+  'Welcome in, Gogo 👑 This place is better with you here.',
+  'Gogo is here? Then today is a good day for chess 💛',
+  'Good to see you, Gogo 🌸 Let us start with a move.',
+];
+
+export function pickGogoHello(lang = 'ar', seed = 0) {
+  const book = String(lang).startsWith('en') ? GOGO_HELLO_EN : GOGO_HELLO;
+  return book[Math.abs(Math.trunc(seed)) % book.length];
 }
 
 // A queen comes off the board. Cheer whoever took it, rib whoever lost it,

@@ -1,5 +1,5 @@
 import { Chess } from '/vendor/chess.js';
-import { LINES, pickLine, pickQueenLine } from '/lines.js';
+import { LINES, pickLine, pickQueenLine, pickGogoHello } from '/lines.js';
 import { t, errText, applyLang, setLang, readLang, getLang, minutes, minutesEach } from '/i18n.js';
 import { explainMove } from '/teach.js';
 import { pieceImg, pieceSrc, pieceElement } from '/pieces.js';
@@ -649,9 +649,33 @@ function paintRecord() {
   el.appendChild(line);
 }
 
+// Her welcome: her name, a few hearts and one line from Eslam. It is drawn
+// from the account the server reported, never from anything the browser keeps.
+function renderVipWelcome() {
+  const card = $('#vipWelcome');
+  if (!card) return;
+  const on = !!(S.me && S.me.vip);
+  card.hidden = !on;
+  document.body.dataset.vip = on ? '1' : '';
+  if (!on) return;
+  const name = $('#vipName');
+  if (name) name.textContent = S.me.name;
+  const line = $('#vipLine');
+  if (!line) return;
+  // One line per language per day, so it does not flicker on every repaint.
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${getLang()}:${day}`;
+  if (S.vipKey !== key) {
+    S.vipKey = key;
+    S.vipSeed = Math.floor(Date.now() / 86400000);
+  }
+  line.textContent = pickGogoHello(getLang(), S.vipSeed || 0);
+}
+
 function paintAuth() {
   const signed = !!S.me;
   $('#whoBox').hidden = !signed;
+  renderVipWelcome();
   const friendsHint = $('#friendsHint');
   if (friendsHint) friendsHint.hidden = signed;
   $('#authBox').hidden = signed;
@@ -1985,6 +2009,12 @@ function threatClause(th, seed) {
 
 function teacherText(m, who) {
   if (!m || !m.kind) return '';
+  // The one account that gets her own lines. The seed came from the server,
+  // so both players read the same sentence.
+  if (m.kind === 'gogo') {
+    const tone = m.tone === 'win' ? 'Win' : m.tone === 'loss' ? 'Loss' : 'Draw';
+    return pickLine(`gogo${tone}`, getLang(), m.seed || 0);
+  }
   if (m.kind === 'hello') return t('teacher.hello');
   if (m.kind === 'sitting') return t('eslam.hello', { level: t(`bot.${m.level || 'medium'}`) });
   const seed = `${m.san}:${m.ts || 0}:${m.facts ? m.facts.to : ''}`;
@@ -2369,6 +2399,11 @@ function cheerKind(r) {
   const res = r.result || {};
   const mine = r.you.color;
   if (mine !== 'w' && mine !== 'b') return 'spectator';
+  // Her table is warmer: her own lines, win, loss or draw.
+  if (r.you.vip) {
+    if (!res.winner) return 'gogoDraw';
+    return res.winner === mine ? 'gogoWin' : 'gogoLoss';
+  }
   const iWon = res.winner && res.winner === mine;
   const owner = !!r.you.coach;
   if (!res.winner) return owner ? 'ownerDraw' : 'friendDraw';
@@ -2387,7 +2422,10 @@ function cheerFor(r) {
   const key = `${r.code}:${r.moves.length}:${r.status}:${kind}:${getLang()}`;
   if (S.cheerKey !== key) {
     S.cheerKey = key;
-    S.cheer = pickLine(kind, getLang());
+    // Her line is the one Eslam already said in the chat, so the result card
+    // and the chat do not tell her two different things at once.
+    const said = kind.startsWith('gogo') ? [...(r.chat || [])].reverse().find((m) => m.kind === 'gogo') : null;
+    S.cheer = pickLine(kind, getLang(), said ? said.seed : null);
   }
   return S.cheer;
 }
@@ -2463,7 +2501,7 @@ function renderOverlay(r) {
   const review = reviewBlock(r);
   const seated = r.you.color === 'w' || r.you.color === 'b';
   const asked = !!(r.rematch && r.rematch[r.you.color]);
-  el.innerHTML = `<div class="overlay-inner">
+  el.innerHTML = `<div class="overlay-inner${r.you && r.you.vip ? ' is-vip' : ''}">
     <div class="big">${title}</div>
     <div class="verdict">${sub}</div>
     <p class="cheer" dir="${getLang() === 'ar' ? 'rtl' : 'ltr'}">${cheer}</p>

@@ -13,6 +13,8 @@ const EN = {
   'lang.switch': 'العربية',
   'lang.title': 'switch the language',
 
+  'vip.hello': 'is here 💛',
+
   'who.signedIn': 'signed in as',
   'who.signOut': 'sign out',
 
@@ -593,6 +595,8 @@ const AR = {
   'brand.tag': 'طاولة خاصة بينا',
   'lang.switch': 'English',
   'lang.title': 'غيّر اللغة',
+
+  'vip.hello': 'أهلاً بيكي',
 
   'who.signedIn': 'داخل باسم',
   'who.signOut': 'خروج',
